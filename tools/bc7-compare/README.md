@@ -1,6 +1,6 @@
 # BC7 reference
 
-Run `java tools/bc7-compare/Bc7Compare.java --build-reference`. The Java launcher checks out commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` and runs CMake and GNU Make in `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. The binary is `ispc/bc7enc` with ISPC on PATH or `cpp/bc7enc` without it. Pass `--cpp-only` after the subcommand for the Mac fallback. CI consumes the small frozen conformance files. [Upstream source](https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0)
+Run `java tools/bc7-compare/Bc7Compare.java --build-reference`. The Java launcher checks out commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` and runs CMake and GNU Make in `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. On Apple Silicon with ISPC, it builds `neon-i32x4/bc7enc` and `neon-i32x8/bc7enc`. Other ISPC hosts use `ispc/bc7enc`. `--cpp-only` or a missing ISPC executable selects `cpp/bc7enc`. CI consumes the small frozen conformance files. [Upstream source](https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0)
 
 ## Toolchains used
 
@@ -11,9 +11,9 @@ Run `java tools/bc7-compare/Bc7Compare.java --build-reference`. The Java launche
 | CMake / GNU Make | 4.5.1 / 3.81 | 3.28.3 / 4.3 |
 | Compiler | Homebrew Clang and libomp 23.1.7 | GCC/G++ 13.3.0, OpenMP |
 | ISPC | 1.32.0, LLVM 23.1.3 | 1.17.0, LLVM 12.0.1 |
-| Encoders built | bc7enc.cpp | bc7e.ispc and bc7enc.cpp |
+| Encoders built | both NEON widths and bc7enc.cpp | bc7e.ispc and bc7enc.cpp |
 
-The pinned CMake project requests SSE2, SSE4, AVX and AVX2. Mac arm64 ISPC rejected the x86-64 architecture. Use the plain C++ build on the Mac and the Linux build for ISPC quality. Set `CC=/opt/homebrew/opt/llvm/bin/clang`, `CXX=/opt/homebrew/opt/llvm/bin/clang++`, `CPPFLAGS=-I/opt/homebrew/opt/libomp/include` and `LDFLAGS=-L/opt/homebrew/opt/libomp/lib` on the Mac. On Linux, the launcher supplies GCC's standard `cstdint` include and links the pinned ISPC objects with `-no-pie`. Both builds use unmodified upstream source.
+The pinned CMake project requests SSE2, SSE4, AVX and AVX2. Mac arm64 ISPC rejected the x86-64 architecture. The historical fixtures came from the Linux build. For native arm64, the Java launcher invokes ISPC outside the source tree with `--arch=aarch64 --target=neon-i32x4` or `neon-i32x8`, `-O2 --opt=fast-math --opt=disable-assertions`. CMake builds its usual C++ target with `SUPPORT_BC7E=1`, the corresponding generated header, and the matching object on the link line. `make VERBOSE=1` prints every compile and link invocation. The locked highest-level corpus run selects the faster width by total encoder-reported time. Set `CC=/opt/homebrew/opt/llvm/bin/clang`, `CXX=/opt/homebrew/opt/llvm/bin/clang++`, `CPPFLAGS=-I/opt/homebrew/opt/libomp/include` and `LDFLAGS=-L/opt/homebrew/opt/libomp/lib` on the Mac. On Linux, the launcher supplies GCC's standard `cstdint` include and links the pinned ISPC objects with `-no-pie`. Both builds use unmodified upstream source.
 
 ## Options verified with the pinned executable
 
