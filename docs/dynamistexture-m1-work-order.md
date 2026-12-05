@@ -83,7 +83,7 @@ Status: Issued 2026-12-05.
 | Chunk | Phases | Stop point |
 |---|---|---|
 | 1 | 0, 1 | Phase 1 merged. The reviewer checks the image model, PNG decoder and conventions before later phases copy them. |
-| 2 | 2, 3 | Phase 3 merged. |
+| 2 | 1b, 2, 3 | Phase 3 merged. Phase 1b is the chunk 1 review fixes. |
 | 3 | 4, 5 | Phase 5 merged, with the milestone report and the bc7enc_rdo comparison. Stop sooner if goal T-G1 fails (Phase 5). |
 | 4 | 6 | Draft release ready. The owner publishes it, then you verify the public download. |
 
@@ -104,7 +104,8 @@ Report once per chunk, listing every PR merged in it.
 | `cICP` | Primaries 1 (BT.709) with transfer 13 (sRGB) → `SRGB`. Primaries 1 with transfer 8 (linear) → `LINEAR`. Matrix coefficients must be 0 and the full-range flag 1. Anything else → `UNSUPPORTED`. |
 | `iCCP` | Inflate the profile, bounded by `maxMetadataBytes`, and parse its header and tag table. Classify it as `SRGB` when `rXYZ`, `gXYZ` and `bXYZ` are each within 0.002 of the D50-adapted sRGB colorants and every tone curve (`curv` or `para`) is within 2/255 of the sRGB EOTF in linear light at all 256 codes. Classify it as `LINEAR` when the colorants match and the curves are the identity. Judge gray profiles by `kTRC` alone. Anything else → `UNSUPPORTED`. |
 | `gAMA` and `cHRM` | `SRGB` when \|1/g − 2.2\| ≤ 0.05, and `LINEAR` when g = 1.0. Any other gamma → `UNSUPPORTED`. If `cHRM` is present, every chromaticity must be within 0.01 (xy) of BT.709 with a D65 white point, or the result is `UNSUPPORTED`. |
-| Colour space override | `DecodeOptions.colorSpace(…)` forces the colour space and skips resolution. The metadata records both the declared value and that an override was applied. |
+| Colour space override | `DecodeOptions.colorSpace(…)` forces the colour space and skips resolution. The metadata records both the declared value and that an override was applied. With an override, colour chunk contents are read best-effort only: a parse failure leaves the declared value empty and never fails the decode (review CR1). |
+| Misplaced colour chunks | `cICP`, `iCCP`, `sRGB`, `gAMA` and `cHRM` chunks after `PLTE` or `IDAT`, and repeats of an earlier copy, are ignored, as libpng does. The first in-place copy wins. Malformed content in an in-place chunk is `MALFORMED` when there is no override (review CR2). |
 | Decode limits | `maxWidth` and `maxHeight` 32,768. `maxPixels` 2^28. `maxDecodedBytes` 2 GiB. `maxMetadataBytes` 16 MiB. `maxSourceBytes` 1 GiB (applies to `InputStream` input). |
 | Errors | `TextureFormatException extends IOException`, with `reason()` (`MALFORMED`, `UNSUPPORTED` or `LIMIT_EXCEEDED`), `source()` and `offset()` (−1 when unknown). Invalid settings throw `IllegalArgumentException` naming the setting. |
 | sRGB transfer | The IEC 61966-2-1 piecewise curves, computed with `StrictMath`. 8-bit decode uses a 256-entry table built from the formula. Encoding is `q = floor(255 × oetf(clamp(v, 0, 1)) + 0.5)`. Linear UNORM8 encoding is `q = floor(255 × clamp(v, 0, 1) + 0.5)`. |
@@ -286,10 +287,20 @@ converted from PNG's big-endian order to little-endian.
 **Acceptance:** all of P7 passes, and the PR records the list of ImageIO exceptions, with the reason for
 each.
 
+## Phase 1b. Chunk 1 review fixes
+
+Apply items CR1, CR2, CR3, CR4 and CR6 from the
+[chunk 1 review](dynamistexture-m1-chunk1-review.md), in that order, in one PR. Each item there gives
+its file, evidence, fix and acceptance checks.
+- Commit the review document and this file's amendments in the same PR, and link the review from
+  `docs/README.md`.
+- Phase 2 starts after the Phase 1b merge commit's CI run on `main` passes.
+
 ## Phase 2. Mip generation
 
 **F1.** `MipGenerator.generate(Image, MipSettings)` returns a `MipChain`: a list of `RGBA32_SFLOAT`
-`LINEAR` levels. The source is converted with `Images.toWorking`.
+`LINEAR` levels. The source is converted with `Images.toWorking`, which takes a `SegmentAllocator`
+(review CR5). The caller's allocator passes through to every level.
 
 **F2.** Level sizes and chain length follow Decisions.
 
@@ -589,8 +600,9 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 | Phase | Items | PR | Merged | Notes |
 |---|---|---|---|---|
 | 0 | S1–S6, I1–I4 | [#1](https://github.com/ljramones/DynamisTexture/pull/1) | `47915f2` | Rule 1 baseline exception applied. [Merge CI passed](https://github.com/ljramones/DynamisTexture/actions/runs/47555905611). |
-| 1 | P1–P7 | [#2](https://github.com/ljramones/DynamisTexture/pull/2) | See PR merge record | 162 valid PNGs, 14 corrupt PNGs, one ImageIO exception. PR records P7 timings and repository proof. |
-| 2 | F1–F8 | | | |
+| 1 | P1–P7 | [#2](https://github.com/ljramones/DynamisTexture/pull/2) | `a2086d5` | 162 valid PNGs, 14 corrupt PNGs, one ImageIO exception. PR records P7 timings and repository proof. |
+| 1b | CR1–CR4, CR6 | [#3](https://github.com/ljramones/DynamisTexture/pull/3) | See PR merge record | PNG metadata recovery, native stream buffering and per-file conformance checks. |
+| 2 | F1–F8, CR5 | | | |
 | 3 | K1–K3 | | | |
 | 4 | B1–B3, T1 | | | |
 | 5 | C1–C5, T2 | | | |

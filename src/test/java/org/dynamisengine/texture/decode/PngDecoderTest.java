@@ -48,6 +48,17 @@ class PngDecoderTest {
     }
   }
 
+  @Test void threeMiBStreamMatchesMappedPixels(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+      throws Exception {
+    var file = dir.resolve("large.png");
+    var png = Arrays.copyOf(java.nio.file.Files.readAllBytes(PngReference.SUITE.resolve("basi6a16.png")),
+        3 * 1024 * 1024);
+    java.nio.file.Files.write(file, png);
+    var expected = ImageDecoders.decode(file, PngReference.LINEAR);
+    var actual = ImageDecoders.decode(new ByteArrayInputStream(png), "stream", PngReference.LINEAR);
+    assertArrayEquals(PngReference.canonical(expected.image()), PngReference.canonical(actual.image()));
+  }
+
   @Test void finalLayoutHonoursByteCeilingAndCallerAllocator() throws Exception {
     byte[] png = rgb(new Chunk("tRNS", new byte[] {0, 17, 0, 42, 0, 93}));
     var narrow = new DecodeOptions(new DecodeLimits(1, 1, 1, 3, 64, 1024),
@@ -99,15 +110,18 @@ class PngDecoderTest {
     byte[] dimensions = write(List.of(over, new Chunk("IDAT", new byte[] {1}), end));
     byte[] excess = write(List.of(new Chunk("IHDR", header(1, 1, 8, 0, 0)),
         new Chunk("IDAT", zip(new byte[4 * 1024 * 1024])), end));
+    byte[] oneRow = write(List.of(new Chunk("IHDR", header(16384, 16384, 8, 6, 0)),
+        new Chunk("IDAT", zip(new byte[1 + 16384 * 4])), end));
+    assertTrue(oneRow.length < 256);
     var bean = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
     assertTrue(bean.isThreadAllocatedMemorySupported());
     bean.setThreadAllocatedMemoryEnabled(true);
-    for (var data : List.of(dimensions, excess)) {
+    for (var data : List.of(dimensions, excess, oneRow)) {
       AtomicLong bytes = new AtomicLong();
       try (var arena = Arena.ofConfined()) {
         SegmentAllocator allocator = (size, align) -> {
           bytes.addAndGet(size);
-          return arena.allocate(size, align);
+          throw new AssertionError("Invalid image requested " + size + " pixel bytes");
         };
         var options = new DecodeOptions(DecodeLimits.DEFAULT, Optional.empty(), allocator);
         assertThrows(TextureFormatException.class, () -> decode(data, options)); // warm class loading

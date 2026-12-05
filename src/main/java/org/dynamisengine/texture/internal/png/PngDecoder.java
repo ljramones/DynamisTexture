@@ -96,14 +96,13 @@ public final class PngDecoder {
             throw unsupported("unknown critical chunk");
           }
           if (colour.recognizes(name)) {
-            if (palette != null || firstIdat >= 0) {
-              throw bad("late colour declaration");
-            }
             metadataBytes += size;
             if (metadataBytes > options.limits().maxMetadataBytes()) {
               throw limit("metadata");
             }
-            colour.accept(name, data);
+            if (palette == null && firstIdat < 0) {
+              colour.accept(name, data);
+            }
           }
         }
       }

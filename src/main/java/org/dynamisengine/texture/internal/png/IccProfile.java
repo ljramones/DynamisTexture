@@ -82,15 +82,6 @@ final class IccProfile {
     return new TextureFormatException(TextureFormatException.Reason.MALFORMED, source, offset, detail);
   }
 
-  Optional<ColorSpace> classifyOverrideDeclaration() {
-    try {
-      return Optional.ofNullable(classify());
-    } catch (TextureFormatException e) {
-      // The caller supplied the interpretation. An unusable declaration has no known space.
-      return Optional.empty();
-    }
-  }
-
   private ByteBuffer tag(int signature) throws TextureFormatException {
     ByteBuffer found = null;
     for (int i = 0; i < count; i++) {
