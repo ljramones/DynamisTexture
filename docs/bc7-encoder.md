@@ -1,0 +1,23 @@
+# BC7 encoder
+
+`Bc7Encoder.encode(image, settings)` takes an RGBA8 level and returns sixteen bytes per 4×4 block in row-major order. `Bc7Encoder.format(image.colorSpace())` gives the BC7 Vulkan format. Alpha is straight. Compare stored component codes directly, including sRGB codes.
+
+## Search
+
+For each legal subset pattern, sum the squared component totals divided by the number of valid texels in each subset. Higher scores correspond to lower within-subset squared error about the subset means. Rank all 64 patterns for two and three subsets, restricting mode 0 to its 16 representable patterns. Ties retain the lower partition ID. Fit the highest-ranked patterns separately for each mode.
+
+Within a subset, find the sample farthest from its centroid. Two covariance power iterations estimate the principal axis. Project the samples onto it and use the extreme projections as endpoints. For modes 4 and 5, search all channel rotations and fit the independent scalar and colour planes. Mode 4 also searches both index selections.
+
+Try both values of each stored p-bit. In mode 1 both endpoints in a subset share the bit. Quantize to the closest expanded endpoint code with the required parity. Assign each valid texel the palette entry with the smallest sum of squared errors. Refit the two endpoints by least squares with these indices fixed. Stop refinement at a singular system, zero error, or lack of improvement. Swap endpoint order and complement indices as needed for each anchor.
+
+| Quality | Ranked patterns fitted per mode | Maximum endpoint fits |
+|---|---:|---:|
+| FAST | 1 | 1 |
+| BALANCED (default) | 3 | 2 |
+| BEST | 8 | 4 |
+
+## Alpha, edges and reproducibility
+
+R, G, B and nonconstant alpha each have unit weight. On opaque blocks, only candidates that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. Mode 5 can represent binary alpha exactly in its independent plane. A solid block uses independent seven-bit RGB endpoint pairs at weight 21/64 and an exact eight-bit alpha endpoint.
+
+Partial blocks give zero weight to positions outside the level. All sums, candidate orders and ties are local to one block. Each worker writes a disjoint range of output rows. The fixtures compare every decoded component with the pinned reference and record RGB PSNR and block SHA-256 for each crop and quality. [Fixture provenance](../src/test/resources/fixtures/README.md) · [Khronos BPTC specification](https://registry.khronos.org/DataFormat/specs/1.3/dataformat.1.3.html#BPTC) · [Direct3D BC7 format](https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc7-format)

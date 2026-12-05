@@ -35,7 +35,8 @@ yet.
 - **Virtual-texture tiles.**
 - **The format for each material slot.** Ship defaults (BC7 for colour, BC5 for normal maps, BC4 for
   single-channel data, BC6H for HDR); the renderer makes the final choice.
-- **Runtime transcoding and supercompression,** such as Basis Universal.
+- **Runtime transcoding,** such as Basis Universal. On-disk supercompression (KTX2 zlib and
+  Zstandard) and rate-distortion optimization moved into scope on 2026-12-05 (roadmap O4, M10).
 
 ## Defaults to confirm with the owner
 

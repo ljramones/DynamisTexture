@@ -15,6 +15,10 @@ Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit in
 Generate linear-light mip levels with `MipGenerator.generate(image, MipSettings.defaults(), allocator)`.
 Use `Quantize.toRgba8(chain, ColorSpace.SRGB)` to produce eight-bit levels; alpha stays linear.
 
+Encode an RGBA8 level with `Bc7Encoder.encode(image, Bc7Settings.defaults())`.
+`Bc7Decoder.decode(blocks, width, height, colorSpace)` recovers its stored RGBA codes.
+See the [BC7 encoder](docs/bc7-encoder.md) for quality levels and alpha guarantees.
+
 Use `Ktx2Writer.write(texture, path)` to store RGBA8 or BC7 levels. To read a file without
 copying its level data, call `Ktx2Reader.read(path, arena)` and keep the arena open while using
 the texture. Set `DYNAMIS_TEXTURE_REQUIRE_KTX=true` to require KTX-Software 4.4.2 in local tests.

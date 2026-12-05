@@ -1,0 +1,22 @@
+# BC7 reference
+
+Run `java tools/bc7-compare/Bc7Compare.java --build-reference`. The Java launcher checks out commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` and runs CMake and GNU Make in `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. The binary is `ispc/bc7enc` with ISPC on PATH or `cpp/bc7enc` without it. Pass `--cpp-only` after the subcommand for the Mac fallback. CI consumes the small frozen conformance files. [Upstream source](https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0)
+
+## Toolchains used
+
+| | Apple M4 Max, macOS 27.0.1 arm64 | Ubuntu 24.04 x86-64, Docker Desktop on M4 Max |
+|---|---|---|
+| JDK | Temurin 25.0.4+7 | Temurin 25.0.5.1+2 |
+| Git | 2.56.1 | 2.43.0 |
+| CMake / GNU Make | 4.5.1 / 3.81 | 3.28.3 / 4.3 |
+| Compiler | Homebrew Clang and libomp 23.1.7 | GCC/G++ 13.3.0, OpenMP |
+| ISPC | 1.32.0, LLVM 23.1.3 | 1.17.0, LLVM 12.0.1 |
+| Encoders built | bc7enc.cpp | bc7e.ispc and bc7enc.cpp |
+
+The pinned CMake project requests SSE2, SSE4, AVX and AVX2. Mac arm64 ISPC rejected the x86-64 architecture. Use the plain C++ build on the Mac and the Linux build for ISPC quality. Set `CC=/opt/homebrew/opt/llvm/bin/clang`, `CXX=/opt/homebrew/opt/llvm/bin/clang++`, `CPPFLAGS=-I/opt/homebrew/opt/libomp/include` and `LDFLAGS=-L/opt/homebrew/opt/libomp/lib` on the Mac. On Linux, the launcher supplies GCC's standard `cstdint` include and links the pinned ISPC objects with `-no-pie`. Both builds use unmodified upstream source.
+
+## Options verified with the pinned executable
+
+Run the executable without arguments for its usage text. Use `bc7enc -U -u6 input.png result.dds decoded.png` for highest-quality ISPC. `-u0` through `-u6` cover its seven levels. Use `-C -u0` through `-C -u4` for the five C++ levels. Both use stored-code RGB/RGBA error by default. Omit `-s` (ISPC perceptual weights), `-e` (C++ reduced entropy) and `-z` (rate-distortion optimization). BC7 is the default format. The last two positional arguments name the DX10 DDS and unpacked RGB PNG. Its `_alpha.png` companion stores the alpha channel. Keep both PNGs for verification.
+
+Set `OMP_NUM_THREADS=1` for single-thread measurements and leave it unset for all cores. The usage's `-zt` controls RDO threading. The program reports `Total encoding time` independently of PNG and DDS I/O. Take M4 Max timings through the work order's machine-wide lock.
