@@ -13,7 +13,7 @@ final class BlockSearch {
   private final int[][] endpoints = new int[6][4];
   private final int[][] index = new int[2][16];
   private final double[][] ranks = new double[4][64];
-  private final int[] shortlist = new int[8];
+  private final int[] shortlist;
   private final int[][] sums = new int[64][4];
   private final Bc7Settings.Quality quality;
   private int valid;
@@ -25,6 +25,7 @@ final class BlockSearch {
 
   BlockSearch(Bc7Settings settings) {
     quality = settings.quality();
+    shortlist = new int[quality.partitions];
     unusedAlpha = settings.alphaPolicy() == Bc7Settings.AlphaPolicy.NONE;
     plane = new PlaneFit(unusedAlpha);
   }

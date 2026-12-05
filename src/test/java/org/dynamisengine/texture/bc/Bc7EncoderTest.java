@@ -25,20 +25,21 @@ class Bc7EncoderTest {
       {"5d0350ec0f2848fcf5ca6feeb628b0aaf1f996a51b67af715b03c951883f878c",
           "7c1eef2c513c963be9732ac5a07047d63632e7bd2a7bd10ba7d85497bd951f24",
           "b802bc1ec9ea00a46c37a86bbf5ccedbf9b6484a10caf12b2df8b23989a4293f"},
-      {"a43234a1e27c85f98c727ad39bc8a1f615d1232b88b9229bcc135d8515328053",
-          "254ad4ac250c4044420a84cd342616751e3f291fe9ff88979eb6762e08a3744d",
-          "5fd6b3495d595bb688688f9870a3146e37f679d3d229c5532608d42094413780"}
+      {"dbd77e9e474749c379339145c3e2580042b10633c383c4a51da2aeb342aed2da",
+          "db680dfb9503f7bfb5abb767aac1567be19d5452c2d552ed5b35e5abab9e98da",
+          "89fd324e9b25967db4474c2bb74250f4a45154da7403bdb9be90b76e7ab185a2"}
   };
   static final double[][] FLOOR = {
       {52.255024, 44.021398, 48.799270},
       {52.656727, 44.458995, 49.086406},
-      {52.693962, 44.549695, 49.147613}
+      {52.756056, 44.719424, 49.343122}
   };
 
   @ParameterizedTest
   @EnumSource(Bc7Settings.Quality.class)
   void qualityRegressionAlphaAndModeHistogram(Bc7Settings.Quality quality) throws Exception {
     int[] histogram = new int[8];
+    var regressionChecks = new java.util.ArrayList<org.junit.jupiter.api.function.Executable>();
     for (String name : List.of("albedo", "cutout", "normal", "synthetic", "binary")) {
       Image input = switch (name) {
         case "synthetic" -> Bc7Fixtures.synthetic();
@@ -61,9 +62,10 @@ class Bc7EncoderTest {
         int col = CROPS.indexOf(name);
         System.out.printf(Locale.ROOT, "%s %s %.6f %s%n", quality, name, psnr, sha);
         assertTrue(psnr >= FLOOR[row][col] - 0.01);
-        assertEquals(HASH[row][col], sha, name);
+        regressionChecks.add(() -> assertEquals(HASH[row][col], sha, name));
       }
     }
+    assertAll(regressionChecks);
     System.out.println(quality + " modes " + Arrays.toString(histogram));
     if (quality == Bc7Settings.Quality.BEST) {
       assertTrue(Arrays.stream(histogram).allMatch(count -> count > 0));

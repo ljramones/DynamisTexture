@@ -4,7 +4,7 @@
 
 ## Search
 
-For each legal subset pattern, sum the squared component totals divided by the number of valid texels in each subset. Higher scores correspond to lower within-subset squared error about the subset means. Rank all 64 patterns for two and three subsets, restricting mode 0 to its 16 representable patterns. Ties retain the lower partition ID. Fit the highest-ranked patterns separately for each mode.
+For each legal subset pattern, sum the squared component totals divided by the number of valid texels in each subset. Higher scores correspond to lower within-subset squared error about the subset means. Rank all 64 patterns for two and three subsets, restricting mode 0 to its 16 representable patterns. Ties retain the lower partition ID. FAST and BALANCED fit the highest-ranked patterns separately for each mode. BEST visits every representable pattern in ranked order. A partial fit can stop when its error already reaches the incumbent block error.
 
 Within a subset, find the sample farthest from its centroid. Two covariance power iterations estimate the principal axis. Project the samples onto it and use the extreme projections as endpoints. For modes 4 and 5, search all channel rotations and fit the independent scalar and colour planes. Mode 4 also searches both index selections.
 
@@ -14,7 +14,7 @@ Try both values of each stored p-bit. In mode 1 both endpoints in a subset share
 |---|---:|---:|
 | FAST | 1 | 1 |
 | BALANCED (default) | 3 | 2 |
-| BEST | 8 | 4 |
+| BEST | All 64 (16 for mode 0) | 4 |
 
 ## Alpha, edges and reproducibility
 
