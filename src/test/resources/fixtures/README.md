@@ -8,8 +8,15 @@
 
 **Leaf cut-out** is a 128×128 crop at (0, 768) of Rico Cilliers’ CC0 *Potted Plant 02*. RGB comes from the 1K leaf diffuse PNG; alpha is the 1K leaf opacity sample scaled to 8 bits. Source SHA-256 values are `c664ad56c2117d82ea3b6907d0e6554f1d627da05e0f3e28f71e31bea98c667f` (diffuse) and `af56887c4a14b1ace924906529ee56d46ad102e0738bcdf53569a57ce1a56bd1` (opacity). [Asset and artist](https://polyhaven.com/a/potted_plant_02) · [License](https://polyhaven.com/license)
 
+**KTX2 reference** was created from the CC0 leaf crop with the release binary from KTX-Software 4.4.2. Reproduce it from the root of this repository.
+
+```text
+ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/resources/fixtures/mip/plant-leaves.png src/test/resources/fixtures/ktx2/plant-leaves.ktx2
+```
+
 | Path | Source and license | SHA-256 |
 |---|---|---|
+| `ktx2/plant-leaves.ktx2` | KTX-Software 4.4.2, CC0 source image | `32c1641e92d909e7b9885c336f4bfe2fd03df8df0ca9e41bd13afe2a5b9759a1` |
 | `mip/plant-leaves.png` | Potted Plant 02, CC0 | `ddf0f7d813a971fc0d409c3284b27eb833ee3f281ba857b78a1f9865ee0b277f` |
 | `icc/LICENSE` | Compact ICC Profiles, CC0 | `469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9` |
 | `icc/sRGB-v4.icc` | Compact ICC Profiles, CC0 | `c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353` |
