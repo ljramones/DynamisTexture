@@ -2,4 +2,5 @@
 module org.dynamisengine.texture {
   exports org.dynamisengine.texture.image;
   exports org.dynamisengine.texture.decode;
+  exports org.dynamisengine.texture.mip;
 }
