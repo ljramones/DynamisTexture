@@ -7,13 +7,13 @@ import org.dynamisengine.texture.bc.Bc7Settings;
 /** Encodes base levels in one JVM. The quality gate collects no timings. */
 public final class JavaRuns {
   public static void main(String[] args) throws Exception {
-    if (args.length != 5) {
-      throw new IllegalArgumentException("Usage: JavaRuns.java manifest corpus output gate|time one|all");
+    if (args.length < 5 || args.length > 6) {
+      throw new IllegalArgumentException("Usage: JavaRuns.java manifest corpus output gate|time|best-time one|all [image]");
     }
     var corpus = Corpus.verify(Path.of(args[0]), Path.of(args[1]));
     Path dest = Files.createDirectories(Path.of(args[2]));
     boolean timed = switch (args[3]) {
-      case "time" -> true;
+      case "time", "best-time" -> true;
       case "gate" -> false;
       default -> throw new IllegalArgumentException("gate or time required");
     };
@@ -23,10 +23,13 @@ public final class JavaRuns {
       default -> throw new IllegalArgumentException("one or all required");
     };
     for (var entry : corpus) {
+      if (args.length == 6 && !entry.name().equals(args[5])) {
+        continue;
+      }
       byte[] source = CorpusImage.pixels(entry.path());
       var img = CorpusImage.image(source);
       for (var quality : Bc7Settings.Quality.values()) {
-        if (!timed && quality != Bc7Settings.Quality.BEST) {
+        if (!args[3].equals("time") && quality != Bc7Settings.Quality.BEST) {
           continue;
         }
         var settings = new Bc7Settings(quality, entry.alpha() ? Bc7Settings.AlphaPolicy.PRESERVE

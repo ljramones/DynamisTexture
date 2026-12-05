@@ -57,6 +57,13 @@ final class BlockSearch {
   }
 
   void encode(int mask, MemorySegment output, long offset) {
+    if (encodeModes(mask, output, offset, 0, 7) == Integer.MAX_VALUE) {
+      throw new IllegalStateException("no feasible BC7 fit");
+    }
+  }
+
+  // The comparison oracle restricts this same production search to the reference block's mode.
+  int encodeModes(int mask, MemorySegment output, long offset, int firstMode, int lastMode) {
     valid = mask;
     opaque = true;
     binary = true;
@@ -70,12 +77,13 @@ final class BlockSearch {
     if (unusedAlpha && !opaque) {
       throw new IllegalArgumentException("NONE requires alpha 255 in every source texel");
     }
-    if (solid) {
+    if (solid && firstMode <= 5 && lastMode >= 5) {
+      best = 0;
       writeSolid();
     } else {
       best = Integer.MAX_VALUE;
       rankPartitions();
-      for (int mode = opaque ? 0 : 4; mode < 8 && best > 0; mode++) {
+      for (int mode = Math.max(firstMode, opaque ? 0 : 4); mode <= lastMode && best > 0; mode++) {
         int subsets = Bc7Format.SUBSETS[mode];
         int trials = select(mode);
         for (int t = 0; t < trials; t++) {
@@ -92,11 +100,11 @@ final class BlockSearch {
           }
         }
       }
-      if (best == Integer.MAX_VALUE) {
-        throw new IllegalStateException("no feasible BC7 fit");
-      }
     }
-    bits.writeTo(output, offset);
+    if (best != Integer.MAX_VALUE) {
+      bits.writeTo(output, offset);
+    }
+    return best;
   }
 
   private void writeSolid() {
