@@ -81,7 +81,7 @@ final class CorpusImage {
     }
   }
 
-  static void verifyAlpha(byte[] source, byte[] output) {
+  static void verifyAlpha(byte[] source, byte[] output, boolean preserve) {
     for (int y = 0; y < SIZE; y += 4) {
       for (int x = 0; x < SIZE; x += 4) {
         boolean binary = true;
@@ -90,9 +90,12 @@ final class CorpusImage {
           int at = 4 * ((y + k / 4) * SIZE + x + k % 4) + 3;
           int a = source[at] & 255;
           binary = binary && (a == 0 || a == 255);
+          if (!preserve && (a != 255 || (output[at] & 255) < 254)) {
+            throw new IllegalStateException("unused alpha out of range at byte " + at);
+          }
           different = different || source[at] != output[at];
         }
-        if (binary && different) {
+        if (preserve && binary && different) {
           throw new IllegalStateException("binary alpha changed in block at " + x + "," + y);
         }
       }

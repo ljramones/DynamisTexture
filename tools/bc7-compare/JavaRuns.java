@@ -29,7 +29,8 @@ public final class JavaRuns {
         if (!timed && quality != Bc7Settings.Quality.BEST) {
           continue;
         }
-        var settings = new Bc7Settings(quality, threads);
+        var settings = new Bc7Settings(quality, entry.alpha() ? Bc7Settings.AlphaPolicy.PRESERVE
+            : Bc7Settings.AlphaPolicy.NONE, threads);
         String name = entry.name() + "-java-" + quality + "-" + args[4];
         System.out.println("Encoding " + name);
         long[] samples = new long[7];
@@ -44,7 +45,7 @@ public final class JavaRuns {
             blocks = encoded.toArray(CorpusImage.BYTE);
           }
         }
-        CorpusImage.verifyAlpha(source, CorpusImage.decode(blocks));
+        CorpusImage.verifyAlpha(source, CorpusImage.decode(blocks), entry.alpha());
         Files.write(dest.resolve(name + ".bc7"), blocks);
         if (timed) {
           Arrays.sort(samples);

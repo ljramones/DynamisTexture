@@ -26,12 +26,15 @@ public final class Compare {
     }
     List<Run> runs = runs(gate);
     double[] sum = new double[runs.size()];
+    double worst = Double.NEGATIVE_INFINITY;
     try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(Path.of(args[4])))) {
       out.println("image,category,encoder,quality,threads,rgb_mse,rgb_psnr_db,alpha_mse,"
           + "alpha_psnr_db,ssim_rgb,source_coverage,decoded_coverage,seconds,"
-          + "mode0,mode1,mode2,mode3,mode4,mode5,mode6,mode7");
+          + "mode0,mode1,mode2,mode3,mode4,mode5,mode6,mode7,rgba_psnr_db,gate_metric,gate_psnr_db,"
+          + "opaque_texels_changed,binary_blocks_changed,max_rgba_error");
       for (var entry : corpus) {
         byte[] source = CorpusImage.pixels(entry.path());
+        double reference = 0;
         for (int i = 0; i < runs.size(); i++) {
           Run run = runs.get(i);
           String prefix = run.prefix(entry);
@@ -40,7 +43,7 @@ public final class Compare {
               : CorpusImage.dds(results.resolve(prefix + ".dds"));
           byte[] decoded = CorpusImage.decode(blocks);
           if (java) {
-            CorpusImage.verifyAlpha(source, decoded);
+            CorpusImage.verifyAlpha(source, decoded, entry.alpha());
           } else {
             CorpusImage.verifyReference(results, prefix, decoded);
           }
@@ -54,7 +57,7 @@ public final class Compare {
             modes[mode]++;
           }
           boolean cutout = entry.category().equals("cutout");
-          String secs = gate || run.encoder.equals("ispc") ? "" : seconds(results, prefix, java);
+          String secs = gate ? "" : seconds(results, prefix, java);
           out.printf(Locale.ROOT, "%s,%s,%s,%s,%s,%.12f,%.12f,%s,%s,%.12f,%s,%s,%s",
               entry.name(), entry.category(), run.encoder, run.quality, run.threads,
               m.rgbMse(), m.rgbPsnr(), entry.alpha() ? Double.toString(m.alphaMse()) : "",
@@ -64,9 +67,17 @@ public final class Compare {
           for (long count : modes) {
             out.print("," + count);
           }
-          out.println();
+          double score = entry.alpha() ? m.rgbaPsnr() : m.rgbPsnr();
+          out.printf(Locale.ROOT, ",%.12f,%s,%.12f,%d,%d,%d%n", m.rgbaPsnr(),
+              entry.alpha() ? "RGBA" : "RGB", score, m.opaqueChanged(), m.binaryBlocksChanged(),
+              m.maxError());
+          if (gate && i == 0) {
+            reference = score;
+          } else if (gate) {
+            worst = Math.max(worst, reference - score);
+          }
           out.flush();
-          sum[i] += m.rgbPsnr();
+          sum[i] += score;
           System.out.printf(Locale.ROOT, "%s RGB %.6f dB%n", prefix, m.rgbPsnr());
         }
       }
@@ -78,8 +89,12 @@ public final class Compare {
       double gap = (sum[0] - sum[1]) / corpus.size();
       System.out.printf(Locale.ROOT, "T-G1 reference %.6f BEST %.6f gap %.6f dB%n",
           sum[0] / corpus.size(), sum[1] / corpus.size(), gap);
-      if (gap > 0.5) {
+      System.out.printf(Locale.ROOT, "Worst per-image gap %.6f dB%n", worst);
+      if (gap > 0.5 || worst > 1.0) {
         System.exit(2);
+      }
+      if (gap > 0.2 || worst > 0.5) {
+        System.exit(1);
       }
     }
   }
@@ -89,10 +104,10 @@ public final class Compare {
       return List.of(new Run("ispc", "u6", "all"), new Run("java", "BEST", "all"));
     }
     var runs = new ArrayList<Run>();
-    for (int u = 0; u <= 6; u++) {
-      runs.add(new Run("ispc", "u" + u, "all"));
-    }
     for (String threads : List.of("one", "all")) {
+      for (int u = 0; u <= 6; u++) {
+        runs.add(new Run("ispc", "u" + u, threads));
+      }
       for (int u = 0; u <= 4; u++) {
         runs.add(new Run("cpp", "u" + u, threads));
       }

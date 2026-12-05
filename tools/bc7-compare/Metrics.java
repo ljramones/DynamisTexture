@@ -1,18 +1,33 @@
 /** Per-image quality on the original stored byte codes. */
 record Metrics(double rgbMse, double rgbPsnr, double alphaMse, double alphaPsnr,
-    double ssim, double sourceCoverage, double decodedCoverage) {
+    double ssim, double sourceCoverage, double decodedCoverage, double rgbaPsnr, long opaqueChanged,
+    long binaryBlocksChanged, int maxError) {
   static Metrics measure(byte[] source, byte[] decoded, int width, int height) {
     long rgb = 0;
     long alpha = 0;
     long sourceCount = 0;
     long decodedCount = 0;
+    long opaqueChanged = 0;
+    int maxError = 0;
+    int columns = Math.ceilDiv(width, 4);
+    byte[] flags = new byte[columns * Math.ceilDiv(height, 4)];
     for (int i = 0; i < source.length; i += 4) {
       for (int c = 0; c < 3; c++) {
         int d = (source[i + c] & 255) - (decoded[i + c] & 255);
         rgb += d * d;
+        maxError = Math.max(maxError, Math.abs(d));
       }
       int a = source[i + 3] & 255;
       int b = decoded[i + 3] & 255;
+      int block = (i / 4 / width / 4) * columns + i / 4 % width / 4;
+      if (a != b) {
+        flags[block] |= 1;
+        opaqueChanged += a == 255 ? 1 : 0;
+      }
+      if (a != 0 && a != 255) {
+        flags[block] |= 2;
+      }
+      maxError = Math.max(maxError, Math.abs(a - b));
       alpha += (a - b) * (a - b);
       sourceCount += a >= 128 ? 1 : 0;
       decodedCount += b >= 128 ? 1 : 0;
@@ -24,8 +39,13 @@ record Metrics(double rgbMse, double rgbPsnr, double alphaMse, double alphaPsnr,
     for (int c = 0; c < 3; c++) {
       ssim += ssim(source, decoded, width, height, c);
     }
+    long binaryChanged = 0;
+    for (byte state : flags) {
+      binaryChanged += state == 1 ? 1 : 0;
+    }
     return new Metrics(rgbMse, psnr(rgbMse), alphaMse, psnr(alphaMse), ssim / 3,
-        sourceCount / pixels, decodedCount / pixels);
+        sourceCount / pixels, decodedCount / pixels, psnr((rgb + alpha) / (4 * pixels)),
+        opaqueChanged, binaryChanged, maxError);
   }
 
   private static double psnr(double mse) {
