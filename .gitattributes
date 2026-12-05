@@ -1,0 +1,5 @@
+* text=auto
+*.png binary
+*.ktx2 binary
+*.dds binary
+*.hdr binary
