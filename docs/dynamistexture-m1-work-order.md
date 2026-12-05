@@ -1,6 +1,8 @@
 # Work order: DynamisTexture M1, PNG to BC7 KTX2
 
-Status: Issued 2026-12-05.
+Status: Issued 2026-12-05. Amended the same day after the chunk 1 review (Phase 1b) and the
+[chunk 3 review](dynamistexture-m1-chunk3-review.md) (the BC7 alpha policy, the like-for-like T-G1, and
+items CR7–CR13 in Phase 5).
 
 | | |
 |---|---|
@@ -84,7 +86,7 @@ Status: Issued 2026-12-05.
 |---|---|---|
 | 1 | 0, 1 | Phase 1 merged. The reviewer checks the image model, PNG decoder and conventions before later phases copy them. |
 | 2 | 1b, 2, 3 | Phase 3 merged. Phase 1b is the chunk 1 review fixes. |
-| 3 | 4, 5 | Phase 5 merged, with the milestone report and the bc7enc_rdo comparison. Stop sooner if goal T-G1 fails (Phase 5). |
+| 3 | 4, 5 | Phase 5 merged, with the milestone report and the bc7enc_rdo comparison. Stop sooner if goal T-G1 fails (Phase 5). Phase 5 stopped once at T-G1; it continues with CR7–CR13 from the chunk 3 review. |
 | 4 | 6 | Draft release ready. The owner publishes it, then you verify the public download. |
 
 Report once per chunk, listing every PR merged in it.
@@ -119,7 +121,8 @@ Report once per chunk, listing every PR merged in it.
 | Usage semantics | `COLOR` and `COLOR_CUTOUT` keep the decoded colour space. `NORMAL` and `DATA` treat stored values as data: the cooker relabels the image `LINEAR` without converting values, whatever the file declared, and never weights by alpha. |
 | Parallelism | A `parallelism` setting, defaulting to `Runtime.availableProcessors()`. Work splits into fixed row or block ranges. Output never depends on the value, and the value is not part of the settings identity. |
 | BC7 quality levels | `FAST`, `BALANCED` (default) and `BEST`. Javadoc and `docs/bc7-encoder.md` state what each level searches. |
-| BC7 error metric | Sum of squared differences on 8-bit stored values, with equal weights for R, G and B. Alpha has weight 1 in blocks containing any alpha below 255. Opaque blocks exclude alpha and must decode to alpha 255. Texels outside the image (in partial edge blocks) have weight 0. |
+| BC7 error metric | Sum of squared differences on 8-bit stored values, with equal weights for R, G and B. Alpha has weight 1 in blocks containing any alpha below 255. Opaque blocks exclude alpha from the error; what they must decode to follows the alpha policy. Texels outside the image (in partial edge blocks) have weight 0. |
+| BC7 alpha policy | `Bc7Settings` carries `PRESERVE` or `NONE` (chunk 3 review CR7, roadmap TD8). **`PRESERVE`:** opaque blocks decode to alpha 255, and blocks whose alpha is only 0 and 255 keep it exactly. **`NONE`:** the image has no alpha. Every input alpha must be 255, alpha error is not counted, and every decoded alpha is 254 or 255. The cooker uses `NONE` when the decoded source has no alpha channel, and `PRESERVE` otherwise. |
 | BC7 output format | `BC7_SRGB_BLOCK` for `SRGB` images, otherwise `BC7_UNORM_BLOCK`. Blocks are row-major, 16 bytes each, with bit 0 as the least significant bit of byte 0. |
 | KTX2 scope (M1) | 2D textures with one layer and one face. Supercompression scheme 0. |
 | KTX2 formats (M1) | `R8G8B8A8_UNORM` (37), `R8G8B8A8_SRGB` (43), `BC7_UNORM_BLOCK` (145), `BC7_SRGB_BLOCK` (146). `typeSize` is 1. |
@@ -420,7 +423,9 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
   output format follows Decisions.
 - Use all eight modes, every partition, rotation, index selection and p-bit option, so that `BEST` can
   reach every encoding the format allows.
-- The quality levels differ in how much they search, not in which modes they allow.
+- The quality levels differ in how much they search, not in which modes they allow. `BEST` fits every
+  legal partition of every mode (chunk 3 review CR9); lower levels may rank partitions and fit a
+  shortlist.
 - Document the algorithm in `docs/bc7-encoder.md`:
   - endpoint estimation;
   - least-squares refinement;
@@ -434,6 +439,12 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
   `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. That build includes both bc7e.ispc and
   bc7enc.cpp; the `-C` flag selects the latter at run time.
 - If ISPC is not on the path, build without `SUPPORT_BC7E` and say so in every report.
+- **On Apple arm64 (chunk 3 review CR11):** the pinned CMake asks ISPC for x86 targets only.
+  - Compile the unmodified `bc7e.ispc` for `--arch=aarch64` with a NEON target, outside the source tree.
+  - Build the C++ from the same sources and defines that the pinned CMake uses.
+  - Record every command.
+
+  This native build is the reference for quality and timing on the M4 Max.
 - Read the option names (quality level, perceptual metrics, output files and threading) from the pinned
   build's usage text, and record them in the tool README. Don't rely on memory: the upstream README
   doesn't document every option.
@@ -452,10 +463,12 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
   - Hand-built blocks for each mode decode to values derived from the specification. The test's comments
     show the derivation.
   - A block with no mode bit set decodes to zero.
-- **Opaque guarantee:** for every block whose source is fully opaque, every decoded alpha is 255. This
-  holds at every quality level, on the crops and on synthetic images.
-- **Binary alpha:** for every block whose source alpha is only 0 and 255, decoded alpha equals source
-  alpha exactly, at every level.
+- **Opaque guarantee (`PRESERVE`):** for every block whose source is fully opaque, every decoded alpha is
+  255. This holds at every quality level, on the crops and on synthetic images.
+- **Binary alpha (`PRESERVE`):** for every block whose source alpha is only 0 and 255, decoded alpha
+  equals source alpha exactly, at every level.
+- **No alpha (`NONE`):** every decoded alpha is 254 or 255 at every level, and an input with any alpha
+  below 255 is rejected.
 - **Solid colours:** on solid-colour blocks (a grid of 17 levels per channel × alpha {0, 128, 255}, plus
   all 256 grays), our maximum channel error at `BEST` is at most bc7enc_rdo's at its highest level, for
   every colour.
@@ -526,6 +539,14 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 - **Metrics.**
   - PSNR for RGB, and for A where the image has alpha. MSE is taken over 8-bit stored values, and
     PSNR = 10·log10(255² / MSE).
+  - **The gate metric (chunk 3 review CR8)** matches what each encoder minimizes:
+    - sources without alpha are scored by RGB PSNR, with ours under `NONE`;
+    - sources with alpha are scored by RGBA PSNR (R, G, B and A weighted equally), with ours under
+      `PRESERVE`.
+  - **Alpha behaviour, for every encoder:**
+    - opaque-source texels that don't decode to 255;
+    - binary-alpha blocks whose alpha changed;
+    - maximum per-texel RGBA error.
   - SSIM per RGB channel (11×11 Gaussian window, σ 1.5, K1 0.01, K2 0.03), averaged over the channels.
   - Coverage after BC7, for the cut-outs.
   - Corpus means of the per-image values.
@@ -533,21 +554,26 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
   - Ours: encode only, in one JVM, as the median of 7 runs after 3 warmups.
   - Reference: its own reported encode time if it prints one. Otherwise, the process wall time,
     labelled as including PNG input and output.
-  - Run on the M4 Max under the lock (rule 11). If bc7e.ispc doesn't build there, time bc7enc.cpp on the
-    Mac, and take bc7e.ispc's quality figures from a Linux run.
+  - Run on the M4 Max under the lock (rule 11), with the native arm64 bc7e.ispc build (T1, CR11). The
+    Linux build supplies the committed B3 fixtures only. Timings from emulated x86 are not reported.
 - **Output.** `docs/benchmarks/bc7-<date>.md` and a matching `.csv`. Each records the host, JDK,
   compiler, ISPC version, reference commit and exact command lines.
 
 **Goals for T2**
-- **T-G1 (quality).** `BEST`'s mean RGB PSNR is within 0.2 dB of bc7e.ispc at its highest level. If the
-  gap exceeds 0.5 dB, **stop and report** the per-image table and mode histograms before Phase 5
-  merges.
+- **T-G1 (quality).** On the gate metric, `BEST` trails bc7e.ispc at its highest level by:
+  - at most 0.2 dB on the mean of the per-image gaps;
+  - at most 0.5 dB on any single image.
+
+  If the mean gap exceeds 0.5 dB or any image trails by more than 1.0 dB, **stop and report** the
+  per-image table and mode histograms before Phase 5 merges. (Amended by the chunk 3 review. The first
+  version compared RGB only, which credited the reference for alpha it doesn't keep.)
 - **T-G2 (time).** `BEST` single-threaded takes at most 10× the reference's highest level, timed
   single-threaded on the same machine. Report it if it takes longer.
 - **T-G3.** Report the quality and speed curve for every level of both encoders. The owner sets M4's
   speed targets from it.
 - **Hard requirements on the full corpus:**
-  - the opaque and binary-alpha guarantees hold;
+  - the alpha guarantees of each image's policy hold (`NONE` for sources without alpha, `PRESERVE`
+    otherwise);
   - every reference block decodes bit-exactly.
 
 **C5. Docs.**
@@ -557,6 +583,12 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 - Add `docs/releases/unreleased.md`.
 
 **Acceptance:** C2–C4 pass, T2's report is committed, and T-G1 and T-G2 are met or reported.
+
+**Continuation after the T-G1 stop.**
+- Apply CR7–CR13 from the [chunk 3 review](dynamistexture-m1-chunk3-review.md) on PR #7, in the order
+  that review gives. Each item gives its file, evidence, fix and acceptance checks.
+- Phase 5 merges when the amended T-G1 passes. That merge ends chunk 3.
+- If T-G1 still fails after CR10, stop and report.
 
 ## Phase 6. Release 0.1.0 (draft)
 
@@ -605,5 +637,5 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 | 2 | F1–F8, CR5 | [#4](https://github.com/ljramones/DynamisTexture/pull/4) | `78ff83b` | Linear mip chains, caller allocation, material filtering and quantization. |
 | 3 | K1–K3 | [#5](https://github.com/ljramones/DynamisTexture/pull/5) | `a1c3981` | KTX2 reader, writer and required KTX-Software 4.4.2 verification. |
 | 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | `12c3750` | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
-| 5 | C1–C5, T2 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | Open | T-G1 stopped the phase. BEST trails ISPC by 0.970466 dB. [Quality report](benchmarks/bc7-2026-12-05.md). |
+| 5 | C1–C5, T2, CR7–CR13 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | Open | T-G1 stopped the phase at 0.970466 dB on RGB only. The [chunk 3 review](dynamistexture-m1-chunk3-review.md) amended the gate. [First quality report](benchmarks/bc7-2026-12-05.md). |
 | 6 | R1–R4 | | | |
