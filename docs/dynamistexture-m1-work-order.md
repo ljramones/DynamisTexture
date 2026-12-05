@@ -604,6 +604,6 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 | 1b | CR1–CR4, CR6 | [#3](https://github.com/ljramones/DynamisTexture/pull/3) | `c737b63` | PNG metadata recovery, native stream buffering and per-file conformance checks. |
 | 2 | F1–F8, CR5 | [#4](https://github.com/ljramones/DynamisTexture/pull/4) | `78ff83b` | Linear mip chains, caller allocation, material filtering and quantization. |
 | 3 | K1–K3 | [#5](https://github.com/ljramones/DynamisTexture/pull/5) | `a1c3981` | KTX2 reader, writer and required KTX-Software 4.4.2 verification. |
-| 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | See PR merge record | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
-| 5 | C1–C5, T2 | | | |
+| 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | `12c3750` | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
+| 5 | C1–C5, T2 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | Open | T-G1 stopped the phase. BEST trails ISPC by 0.970466 dB. [Quality report](benchmarks/bc7-2026-12-05.md). |
 | 6 | R1–R4 | | | |

@@ -46,18 +46,7 @@ public final class MipGenerator {
       var levels = new ArrayList<Image>();
       int w = image.width();
       int h = image.height();
-      Image base;
-      if (settings.normalMap()) {
-        Image vectors = Images.toWorking(image.withColorSpace(ColorSpace.LINEAR), shared);
-        var pixels = allocator.allocate(vectors.pixels().byteSize(), 4);
-        pixels.copyFrom(vectors.pixels());
-        for (long at = 0; at < pixels.byteSize(); at += 16) {
-          normalize(pixels, at);
-        }
-        base = level(w, h, pixels);
-      } else {
-        base = Images.toWorking(image, allocator);
-      }
+      Image base = baseLevel(image, settings, allocator);
       levels.add(base);
       MemorySegment previous = base.pixels();
       if (pool != null && (w > 1 || h > 1)) {
@@ -87,6 +76,28 @@ public final class MipGenerator {
         h = dh;
       }
       return new MipChain(levels, allocator);
+    }
+  }
+
+  /** Converts level zero to working pixels, applying the same normal-map policy as a full chain.
+   *
+   * @param image source image
+   * @param settings material policy
+   * @param allocator storage for the result
+   * @return full-resolution linear RGBA float level
+   */
+  public static Image baseLevel(Image image, MipSettings settings, SegmentAllocator allocator) {
+    if (!settings.normalMap()) {
+      return Images.toWorking(image, allocator);
+    }
+    try (Arena scratch = Arena.ofConfined()) {
+      Image vectors = Images.toWorking(image.withColorSpace(ColorSpace.LINEAR), scratch);
+      var pixels = allocator.allocate(vectors.pixels().byteSize(), 4);
+      pixels.copyFrom(vectors.pixels());
+      for (long at = 0; at < pixels.byteSize(); at += 16) {
+        normalize(pixels, at);
+      }
+      return level(image.width(), image.height(), pixels);
     }
   }
 

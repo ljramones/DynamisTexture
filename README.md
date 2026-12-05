@@ -27,6 +27,15 @@ Build and run the checks with JDK 25 and `mvn -B clean verify` after installing 
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
 [M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.
 
+## Cooking a PNG
+
+```java
+TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
+    CookSettings.defaults(CookSettings.Usage.COLOR_CUTOUT));
+```
+
+`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The default output is BC7 with a full mip chain. The [M1 quality report](docs/benchmarks/bc7-2026-12-05.md) records the comparison that stopped Phase 5 for owner review.
+
 ## Planned scope
 
 **Decode:** PNG, JPEG, Radiance HDR and OpenEXR.
