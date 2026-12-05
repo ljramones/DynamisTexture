@@ -6,8 +6,11 @@
 
 **Regression hashes** cover canonical straight RGBA16 in row-major order, with big-endian components. Regenerate from the independent reference after test compilation with `java -cp target/classes:target/test-classes org.dynamisengine.texture.decode.PngReference`. The TSV contains one filename and SHA-256 per line. For `tbbn0g04.png`, the reference derives alpha from the original 4-bit sample and the PNG transparency key. Hand-built PNGs and ICC profiles are generated in Java in the test suite.
 
+**Leaf cut-out** is a 128×128 crop at (0, 768) of Rico Cilliers’ CC0 *Potted Plant 02*. RGB comes from the 1K leaf diffuse PNG; alpha is the 1K leaf opacity sample scaled to 8 bits. Source SHA-256 values are `c664ad56c2117d82ea3b6907d0e6554f1d627da05e0f3e28f71e31bea98c667f` (diffuse) and `af56887c4a14b1ace924906529ee56d46ad102e0738bcdf53569a57ce1a56bd1` (opacity). [Asset and artist](https://polyhaven.com/a/potted_plant_02) · [License](https://polyhaven.com/license)
+
 | Path | Source and license | SHA-256 |
 |---|---|---|
+| `mip/plant-leaves.png` | Potted Plant 02, CC0 | `ddf0f7d813a971fc0d409c3284b27eb833ee3f281ba857b78a1f9865ee0b277f` |
 | `icc/LICENSE` | Compact ICC Profiles, CC0 | `469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9` |
 | `icc/sRGB-v4.icc` | Compact ICC Profiles, CC0 | `c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353` |
 | `pngsuite-expected.tsv` | PngReference, Apache-2.0 | `b358340684dd13198fb29de580a2d02303f0a85ff6a90ac4b690b507ca36453d` |

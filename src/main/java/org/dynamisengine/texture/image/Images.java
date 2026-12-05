@@ -2,6 +2,7 @@ package org.dynamisengine.texture.image;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteOrder;
 import org.dynamisengine.texture.internal.color.Transfer;
@@ -21,8 +22,18 @@ public final class Images {
    * @return automatically managed linear image with straight alpha
    */
   public static Image toWorking(Image image) {
+    return toWorking(image, Arena.ofAuto());
+  }
+
+  /** Expands colour to linear RGBA floats using caller-owned storage.
+   *
+   * @param image source view
+   * @param allocator destination allocator
+   * @return linear image with straight alpha
+   */
+  public static Image toWorking(Image image, SegmentAllocator allocator) {
     long stride = (long) image.width() * 16;
-    MemorySegment result = Arena.ofAuto().allocate(Math.multiplyExact(stride, image.height()), 4);
+    MemorySegment result = allocator.allocate(Math.multiplyExact(stride, image.height()), 4);
     PixelFormat format = image.format();
     for (int y = 0; y < image.height(); y++) {
       for (int x = 0; x < image.width(); x++) {

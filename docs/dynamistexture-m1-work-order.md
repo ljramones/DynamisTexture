@@ -601,8 +601,8 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 |---|---|---|---|---|
 | 0 | S1–S6, I1–I4 | [#1](https://github.com/ljramones/DynamisTexture/pull/1) | `47915f2` | Rule 1 baseline exception applied. [Merge CI passed](https://github.com/ljramones/DynamisTexture/actions/runs/47555905611). |
 | 1 | P1–P7 | [#2](https://github.com/ljramones/DynamisTexture/pull/2) | `a2086d5` | 162 valid PNGs, 14 corrupt PNGs, one ImageIO exception. PR records P7 timings and repository proof. |
-| 1b | CR1–CR4, CR6 | [#3](https://github.com/ljramones/DynamisTexture/pull/3) | See PR merge record | PNG metadata recovery, native stream buffering and per-file conformance checks. |
-| 2 | F1–F8, CR5 | | | |
+| 1b | CR1–CR4, CR6 | [#3](https://github.com/ljramones/DynamisTexture/pull/3) | `c737b63` | PNG metadata recovery, native stream buffering and per-file conformance checks. |
+| 2 | F1–F8, CR5 | [#4](https://github.com/ljramones/DynamisTexture/pull/4) | See PR merge record | Linear mip chains, caller allocation, material filtering and quantization. |
 | 3 | K1–K3 | | | |
 | 4 | B1–B3, T1 | | | |
 | 5 | C1–C5, T2 | | | |
