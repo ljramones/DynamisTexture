@@ -51,7 +51,9 @@ public final class TextureCooker {
           : new MipChain(List.of(MipGenerator.baseLevel(image, mips, scratch)), scratch);
       var target = new MipChain(working.levels(), bc7 ? scratch : Arena.ofAuto());
       var quantized = Quantize.toRgba8(target, image.colorSpace());
-      var search = new Bc7Settings(settings.bc7Quality(), settings.parallelism());
+      var alpha = source.format().hasAlpha() ? Bc7Settings.AlphaPolicy.PRESERVE
+          : Bc7Settings.AlphaPolicy.NONE;
+      var search = new Bc7Settings(settings.bc7Quality(), alpha, settings.parallelism());
       List<MemorySegment> levels = quantized.levels().stream()
           .map(level -> bc7 ? Bc7Encoder.encode(level, search) : level.pixels()).toList();
       var format = bc7 ? Bc7Encoder.format(image.colorSpace())

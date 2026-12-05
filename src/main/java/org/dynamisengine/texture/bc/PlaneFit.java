@@ -20,11 +20,16 @@ final class PlaneFit {
   private final int[] code0 = new int[4];
   private final int[] code1 = new int[4];
   private final int[] trial = new int[16];
+  private final boolean unusedAlpha;
   private int count;
   private int channels;
   private int exact;
   private int minAlpha;
   private int maxAlpha;
+
+  PlaneFit(boolean unusedAlpha) {
+    this.unusedAlpha = unusedAlpha;
+  }
 
   private static int[][][] quantization() {
     // [effective precision][0=free, 1=even, 2=odd][target byte] -> endpoint code.
@@ -206,12 +211,12 @@ final class PlaneFit {
       int[] point = points[i];
       for (int j = 0; j < (1 << bits); j++) {
         int[] entry = palette[j];
-        if (exact >= 0 && point[exact] != entry[exact]) {
+        if (exact >= 0 && (unusedAlpha ? entry[exact] < 254 : point[exact] != entry[exact])) {
           continue;
         }
         int error = 0;
         for (int c = 0; c < channels; c++) {
-          int d = point[c] - entry[c];
+          int d = unusedAlpha && c == exact ? 0 : point[c] - entry[c];
           error += d * d;
         }
         if (error < nearest) {

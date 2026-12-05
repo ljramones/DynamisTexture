@@ -35,17 +35,17 @@ class CookGoldenTest {
   private static final Path ROOT = Path.of("src/test/resources/fixtures");
   private static final List<String> NAMES = List.of("albedo", "cutout", "normal", "roughness", "odd");
   private static final String[] V1_SHA = {
-      "a734ba3b5a324749b1949e57447249d39da963a9790d8438bb8dab8caec999cb",
+      "9d524df2d0e25d2965faa633ec5573f3c5251ed41e9b8ce9f9a154c1b03e41cb",
       "c0834d78850ee2663f4758431aba2d39d01ae0be588d5b45df313049fcab0dbb",
-      "dc930d360a3cb53b53fb3faa73daa853dfe744f3061449f181b83b1dd0f6e6db",
-      "9b634ed6a46eb859501538427b437ded19f64834e4e4cf22cc4843e4a16f53bd",
+      "b6c3361bcb2464e6ae10fa9f7119f7f7495c274198e84b7355275a4cc5b346d3",
+      "41364ddda2a0611fdc63acc1ecd4cde1c2ecbe1adf50b71a2cedbbd2fab25dcc",
       "eb5aefb1723056f7a6aa676e3276fe6803bf13895fec78f045758a171fd73047"
   };
   private static final double[][] V1_PSNR = {
-      {53.906114, 53.654984, 53.609823, 56.192603, 52.213203, 57.161703, Double.POSITIVE_INFINITY},
+      {52.938216, 52.476153, 53.236932, 56.192603, 52.213203, 57.161703, Double.POSITIVE_INFINITY},
       {44.751272, 42.935411, 42.053845, 37.811593, 32.500909, 31.775652, 43.639878, Double.POSITIVE_INFINITY},
-      {52.518171, 56.302557, 58.021910, 59.908714, 66.192603, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
-      {75.961365, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {52.509444, 56.302557, 58.021910, 59.908714, 66.192603, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {65.803423, 75.223503, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
       {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY}
   };
 
@@ -93,6 +93,11 @@ class CookGoldenTest {
         var bytes = texture.levels().get(level);
         assertEquals(16L * Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4), bytes.byteSize());
         var decoded = Bc7Decoder.decode(bytes, w, h, image.colorSpace());
+        if (!image.format().hasAlpha()) {
+          for (long at = 3; at < decoded.pixels().byteSize(); at += 4) {
+            assertTrue((decoded.pixels().get(ValueLayout.JAVA_BYTE, at) & 255) >= 254);
+          }
+        }
         long squared = 0;
         for (long at = 0; at < ref.pixels().byteSize(); at++) {
           int d = (ref.pixels().get(ValueLayout.JAVA_BYTE, at) & 255)

@@ -70,6 +70,25 @@ class Bc7EncoderTest {
     }
   }
 
+  @ParameterizedTest
+  @EnumSource(Bc7Settings.Quality.class)
+  void unusedAlphaBoundsAndRejectsNonopaqueInput(Bc7Settings.Quality quality) throws Exception {
+    byte[] rgba = new byte[13 * 9 * 4];
+    new Random(42).nextBytes(rgba);
+    for (int i = 3; i < rgba.length; i += 4) {
+      rgba[i] = (byte) 255;
+    }
+    var image = Bc7Fixtures.image(13, 9, rgba);
+    var policy = new Bc7Settings(quality, Bc7Settings.AlphaPolicy.NONE, 8);
+    var blocks = Bc7Encoder.encode(image, policy);
+    var decoded = Bc7Decoder.decode(blocks, 13, 9, image.colorSpace());
+    for (int i = 3; i < rgba.length; i += 4) {
+      assertTrue((decoded.pixels().get(Bc7Fixtures.BYTE, i) & 255) >= 254);
+    }
+    rgba[rgba.length - 1] = (byte) 254;
+    assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(image, policy));
+  }
+
   private static Image syntheticAlpha() {
     byte[] bytes = new byte[32 * 32 * 4];
     var random = new Random(142);

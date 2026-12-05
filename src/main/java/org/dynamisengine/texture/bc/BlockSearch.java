@@ -8,7 +8,7 @@ final class BlockSearch {
   private static final int[][][] MASKS = partitionMasks();
   private static final int[][] SOLID = solidCodes();
   final int[][] rgba = new int[16][4];
-  private final PlaneFit plane = new PlaneFit();
+  private final PlaneFit plane;
   private final BlockBits bits = new BlockBits();
   private final int[][] endpoints = new int[6][4];
   private final int[][] index = new int[2][16];
@@ -21,8 +21,12 @@ final class BlockSearch {
   private boolean opaque;
   private int best;
 
-  BlockSearch(Bc7Settings.Quality quality) {
-    this.quality = quality;
+  private final boolean unusedAlpha;
+
+  BlockSearch(Bc7Settings settings) {
+    quality = settings.quality();
+    unusedAlpha = settings.alphaPolicy() == Bc7Settings.AlphaPolicy.NONE;
+    plane = new PlaneFit(unusedAlpha);
   }
 
   private static int[][][] partitionMasks() {
@@ -61,6 +65,9 @@ final class BlockSearch {
       opaque = opaque && pixel[3] == 255;
       binary = binary && (pixel[3] == 0 || pixel[3] == 255);
       solid = solid && Arrays.equals(pixel, rgba[0]);
+    }
+    if (unusedAlpha && !opaque) {
+      throw new IllegalArgumentException("NONE requires alpha 255 in every source texel");
     }
     if (solid) {
       writeSolid();

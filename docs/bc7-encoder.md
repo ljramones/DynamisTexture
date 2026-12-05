@@ -18,6 +18,8 @@ Try both values of each stored p-bit. In mode 1 both endpoints in a subset share
 
 ## Alpha, edges and reproducibility
 
-R, G, B and nonconstant alpha each have unit weight. On opaque blocks, only candidates that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. Mode 5 can represent binary alpha exactly in its independent plane. A solid block uses independent seven-bit RGB endpoint pairs at weight 21/64 and an exact eight-bit alpha endpoint.
+R, G, B and nonconstant alpha each have unit weight. Under `PRESERVE`, only candidates for opaque blocks that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. For `NONE`, every input alpha must be 255. Only RGB contributes to the error, and every decoded alpha must be 254 or 255. The cooker selects `NONE` for a decoded source without an alpha channel and `PRESERVE` otherwise. The two-argument `Bc7Settings` constructor preserves alpha.
+
+Mode 5 can represent binary alpha exactly in its independent plane. A solid block uses independent seven-bit RGB endpoint pairs at weight 21/64 and an exact eight-bit alpha endpoint.
 
 Partial blocks give zero weight to positions outside the level. All sums, candidate orders and ties are local to one block. Each worker writes a disjoint range of output rows. The fixtures compare every decoded component with the pinned reference and record RGB PSNR and block SHA-256 for each crop and quality. [Fixture provenance](../src/test/resources/fixtures/README.md) · [Khronos BPTC specification](https://registry.khronos.org/DataFormat/specs/1.3/dataformat.1.3.html#BPTC) · [Direct3D BC7 format](https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc7-format)
