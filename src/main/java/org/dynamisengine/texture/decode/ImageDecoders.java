@@ -2,14 +2,12 @@ package org.dynamisengine.texture.decode;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.HexFormat;
@@ -64,7 +62,7 @@ public final class ImageDecoders {
         "unknown signature [" + HexFormat.ofDelimiter(" ").formatHex(prefix) + "]");
   }
 
-  /** Reads a bounded stream. Larger inputs are spooled to limit heap use. Leaves the stream open.
+  /** Reads a bounded stream into confined native storage. Leaves the caller's stream open.
    *
    * @param input caller-owned source
    * @param sourceName diagnostic name
@@ -75,37 +73,35 @@ public final class ImageDecoders {
   public static DecodedImage decode(InputStream input, String sourceName, DecodeOptions options)
       throws IOException {
     long limit = options.limits().maxSourceBytes();
-    int initial = (int) Math.min(16384L, limit);
-    byte[] buffer = input.readNBytes(initial);
-    if (buffer.length < initial) {
-      return decode(ByteBuffer.wrap(buffer), sourceName, options);
-    }
-    int extra = input.read();
-    if (extra < 0) {
-      return decode(ByteBuffer.wrap(buffer), sourceName, options);
-    }
-    long total = (long) buffer.length + 1;
-    if (total > limit) {
-      throw streamLimit(sourceName);
-    }
-    Path temp = Files.createTempFile("dynamis-texture-", ".png");
+    byte[] block = new byte[16384];
+    Arena arena = Arena.ofConfined();
     try {
-      try (OutputStream out = Files.newOutputStream(temp)) {
-        out.write(buffer);
-        out.write(extra);
-        int count;
-        while ((count = input.read(buffer, 0, (int) Math.min(buffer.length,
-            Math.min(Integer.MAX_VALUE, limit - total) + 1))) != -1) {
-          if (count > limit - total) {
-            throw streamLimit(sourceName);
-          }
-          total += count;
-          out.write(buffer, 0, count);
+      MemorySegment buffer = arena.allocate(Math.min(block.length, limit));
+      long used = 0;
+      while (true) {
+        int request = (int) Math.min(block.length, Math.min(block.length, limit - used) + 1);
+        int n = input.read(block, 0, request);
+        if (n < 0) {
+          return decodeSegment(buffer.asSlice(0, used), sourceName, options);
         }
+        if (n > limit - used) {
+          throw streamLimit(sourceName);
+        }
+        if (used + n > buffer.byteSize()) {
+          long doubled = buffer.byteSize() + Math.min(buffer.byteSize(), limit - buffer.byteSize());
+          Arena previous = arena;
+          arena = Arena.ofConfined();
+          try (previous) {
+            MemorySegment grown = arena.allocate(doubled);
+            MemorySegment.copy(buffer, 0, grown, 0, used);
+            buffer = grown;
+          }
+        }
+        MemorySegment.copy(block, 0, buffer, ValueLayout.JAVA_BYTE, used, n);
+        used += n;
       }
-      return decodeFile(temp, sourceName, options);
     } finally {
-      Files.deleteIfExists(temp);
+      arena.close();
     }
   }
 

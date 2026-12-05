@@ -11,7 +11,7 @@ It is a Layer 2 library, alongside MeshForge, DynamisGltf and Animis.
 M1 in progress. The library decodes PNG (including Adam7 and 16-bit samples), resolves colour
 declarations, and converts read-only image views to linear RGBA floats. Use
 `ImageDecoders.decode(path, DecodeOptions.defaults())` to read pixels and colour metadata.
-Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit interpretation.
+Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit interpretation even if colour metadata is unreadable. Stream input uses bounded native memory.
 Build and run the checks with JDK 25 and `mvn -B clean verify` after installing the pinned
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
 [M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.

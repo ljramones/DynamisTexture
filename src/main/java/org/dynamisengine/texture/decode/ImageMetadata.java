@@ -7,7 +7,7 @@ import org.dynamisengine.texture.image.ColorSpace;
 /** Colour declarations retained separately from an optional caller override. */
 public interface ImageMetadata {
   /** {@return recognized source space, empty for unclassified declarations}
-   * An overridden ICC declaration is classified only if this accessor is called.
+   * With an override, the decoder interprets the source declaration best-effort.
    */
   Optional<ColorSpace> declaredColorSpace();
 

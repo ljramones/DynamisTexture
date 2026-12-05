@@ -2,9 +2,10 @@ package org.dynamisengine.texture.internal.png;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.function.Supplier;
+import java.util.Set;
 import org.dynamisengine.texture.decode.ImageMetadata;
 import org.dynamisengine.texture.decode.ImageMetadata.Source;
 import org.dynamisengine.texture.image.ColorSpace;
@@ -20,18 +21,16 @@ final class PngColour {
   private ByteBuffer icc;
   private String description;
   private boolean srgb;
+  private Source declaredSource = Source.UNTAGGED;
+  private boolean invalidContent;
   private long gammaCode;
-  private boolean hasChrm;
+  private final Set<Integer> seen = new HashSet<>();
   private boolean standardChrm = true;
   private long iccOffset;
 
-  private record Metadata(Supplier<Optional<ColorSpace>> declaration, Source declaredSource,
+  private record Metadata(Optional<ColorSpace> declaredColorSpace, Source declaredSource,
                           Source source, OptionalDouble gamma, Optional<String> iccDescription)
-      implements ImageMetadata {
-    @Override public Optional<ColorSpace> declaredColorSpace() {
-      return declaration.get();
-    }
-  }
+      implements ImageMetadata {}
 
   PngColour(PngDecoder png) {
     this.png = png;
@@ -42,18 +41,44 @@ final class PngColour {
   }
 
   void accept(int type, ByteBuffer b) throws TextureFormatException {
+    if (!seen.add(type)) {
+      return;
+    }
+    Source source = switch (type) {
+      case CICP -> Source.CICP;
+      case ICC -> Source.ICC;
+      case SRGB -> Source.SRGB_CHUNK;
+      case GAMA -> Source.GAMMA;
+      default -> Source.UNTAGGED;
+    };
+    if (source.ordinal() < declaredSource.ordinal()) {
+      declaredSource = source;
+    }
+    try {
+      parse(type, b);
+    } catch (TextureFormatException e) {
+      contentFailure(e);
+    }
+  }
+
+  private void contentFailure(TextureFormatException e) throws TextureFormatException {
+    if (png.options.colorSpaceOverride().isEmpty()
+        || e.reason() != TextureFormatException.Reason.MALFORMED) {
+      throw e;
+    }
+    invalidContent = true;
+  }
+
+  private void parse(int type, ByteBuffer b) throws TextureFormatException {
     int n = b.remaining();
     switch (type) {
       case CICP -> {
-        if (n != 4 || cicp != null) {
+        if (n != 4) {
           throw png.bad("invalid cICP");
         }
         cicp = b;
       }
       case ICC -> {
-        if (icc != null) {
-          throw png.bad("duplicate iCCP");
-        }
         int end = 0;
         while (end < Math.min(n, 80) && b.get(end) != 0) {
           end++;
@@ -66,22 +91,21 @@ final class PngColour {
         iccOffset = png.offset;
       }
       case SRGB -> {
-        if (srgb || n != 1 || (b.get(0) & 255) > 3) {
+        if (n != 1 || (b.get(0) & 255) > 3) {
           throw png.bad("invalid sRGB");
         }
         srgb = true;
       }
       case GAMA -> {
-        if (gammaCode != 0 || n != 4 || b.getInt(0) == 0) {
+        if (n != 4 || b.getInt(0) == 0) {
           throw png.bad("invalid gAMA");
         }
         gammaCode = Integer.toUnsignedLong(b.getInt(0));
       }
       case CHRM -> {
-        if (hasChrm || n != 32) {
+        if (n != 32) {
           throw png.bad("invalid cHRM");
         }
-        hasChrm = true;
         for (int i = 0; i < BT709.length; i++) {
           long xy = Integer.toUnsignedLong(b.getInt(4 * i));
           if (Math.abs(xy - BT709[i]) > 1000) {
@@ -96,15 +120,20 @@ final class PngColour {
   ImageMetadata resolve() throws TextureFormatException {
     boolean override = png.options.colorSpaceOverride().isPresent();
     ColorSpace declared = null;
-    IccProfile profile = null;
     if (icc != null) {
       png.offset = iccOffset;
-      profile = IccProfile.read(png, icc);
-      description = profile.description().orElse(description);
+      try {
+        IccProfile profile = IccProfile.read(png, icc);
+        description = profile.description().orElse(description);
+        if (declaredSource == Source.ICC) {
+          declared = profile.classify();
+        }
+      } catch (TextureFormatException e) {
+        description = null;
+        contentFailure(e);
+      }
     }
-    Source source;
     if (cicp != null) {
-      source = Source.CICP;
       if (cicp.get(0) == 1 && cicp.get(2) == 0 && cicp.get(3) == 1) {
         declared = switch (cicp.get(1)) {
           case 13 -> ColorSpace.SRGB;
@@ -112,16 +141,9 @@ final class PngColour {
           default -> null;
         };
       }
-    } else if (profile != null) {
-      source = Source.ICC;
-      if (!override) {
-        declared = profile.classify();
-      }
-    } else if (srgb) {
-      source = Source.SRGB_CHUNK;
+    } else if (declaredSource == Source.SRGB_CHUNK && srgb) {
       declared = ColorSpace.SRGB;
-    } else if (gammaCode != 0) {
-      source = Source.GAMMA;
+    } else if (declaredSource == Source.GAMMA && gammaCode != 0) {
       if (standardChrm) {
         if (gammaCode == 100000) {
           declared = ColorSpace.LINEAR;
@@ -129,16 +151,13 @@ final class PngColour {
           declared = ColorSpace.SRGB;
         }
       }
-    } else {
-      source = Source.UNTAGGED;
+    } else if (declaredSource == Source.UNTAGGED) {
       if (standardChrm) {
         declared = ColorSpace.SRGB;
       }
     }
-    Optional<ColorSpace> known = Optional.ofNullable(declared);
-    Supplier<Optional<ColorSpace>> lookup = source == Source.ICC && override
-        ? profile::classifyOverrideDeclaration : () -> known;
-    return new Metadata(lookup, source, override ? Source.OVERRIDE : source,
+    return new Metadata(Optional.ofNullable(invalidContent ? null : declared), declaredSource,
+        override ? Source.OVERRIDE : declaredSource,
         gammaCode == 0 ? OptionalDouble.empty() : OptionalDouble.of(gammaCode / 100000.0),
         Optional.ofNullable(description));
   }

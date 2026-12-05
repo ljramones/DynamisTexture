@@ -43,6 +43,49 @@ class PngColourTest {
     assertEquals(.45455, override.metadata().gamma().getAsDouble());
   }
 
+  @Test void ignoresMisplacedAndRepeatedColourDeclarations() throws Exception {
+    var late = chunks(gray());
+    late.add(late.size() - 1, gamma(100000));
+    var untagged = read(write(late));
+    assertEquals(ImageMetadata.Source.UNTAGGED, untagged.metadata().source());
+    assertEquals(ColorSpace.SRGB, untagged.image().colorSpace());
+    assertEquals(ColorSpace.LINEAR, read(gray(gamma(100000), gamma(45455))).image().colorSpace());
+    assertEquals(ColorSpace.LINEAR, read(gray(gamma(100000), gamma(0))).image().colorSpace());
+    var indexed = write(java.util.List.of(new Chunk("IHDR", header(1, 1, 8, 3, 0)),
+        new Chunk("PLTE", new byte[3]), SRGB, new Chunk("IDAT", zip(new byte[] {0, 0})),
+        new Chunk("IEND", new byte[0])));
+    assertEquals(ImageMetadata.Source.UNTAGGED, read(indexed).metadata().source());
+  }
+
+  @Test void overrideToleratesUnreadableDeclarationsButPreservesIntegrityLimits() throws Exception {
+    byte[] badTable = IccFixtures.profile(false, false, "para");
+    ByteBuffer.wrap(badTable).putInt(136, badTable.length + 8);
+    for (var icc : new Chunk[] {new Chunk("iCCP", new byte[] {65, 0, 0, 1}),
+        IccFixtures.chunk(new byte[132]), IccFixtures.chunk(badTable)}) {
+      var png = rgb(icc);
+      failure(png, TextureFormatException.Reason.MALFORMED);
+      var decoded = decode(png, PngReference.LINEAR);
+      assertEquals(ColorSpace.LINEAR, decoded.image().colorSpace());
+      assertEquals(ImageMetadata.Source.ICC, decoded.metadata().declaredSource());
+      assertEquals(Optional.empty(), decoded.metadata().declaredColorSpace());
+      assertEquals(Optional.empty(), decoded.metadata().iccDescription());
+    }
+    for (String tag : new String[] {"gAMA", "sRGB", "cICP", "cHRM", "iCCP"}) {
+      byte[] malformed = rgb(new Chunk(tag, new byte[0]));
+      failure(malformed, TextureFormatException.Reason.MALFORMED);
+      assertTrue(decode(malformed, PngReference.LINEAR).metadata().declaredColorSpace().isEmpty());
+    }
+    var bounded = new DecodeOptions(new DecodeLimits(8, 8, 64, 256, 128, 1024),
+        Optional.of(ColorSpace.LINEAR), Arena.ofAuto());
+    var error = assertThrows(TextureFormatException.class,
+        () -> decode(rgb(IccFixtures.chunk(new byte[1024])), bounded));
+    assertEquals(TextureFormatException.Reason.LIMIT_EXCEEDED, error.reason());
+    byte[] crc = rgb(gamma(0));
+    crc[crc.length - 1] ^= 1;
+    assertEquals(TextureFormatException.Reason.MALFORMED, assertThrows(TextureFormatException.class,
+        () -> decode(crc, PngReference.LINEAR)).reason());
+  }
+
   @Test void classifiesGeneratedAndCc0ProfilesAndCapsMetadata() throws Exception {
     for (boolean grayProfile : new boolean[] {true, false}) {
       for (String curve : new String[] {"para", "table", "linear"}) {
