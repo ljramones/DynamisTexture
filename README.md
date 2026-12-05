@@ -8,8 +8,10 @@ It is a Layer 2 library, alongside MeshForge, DynamisGltf and Animis.
 
 ## Status
 
-Planned, with no code yet. Texture processing currently lives inside the renderer's backends, which are
-being rewritten. This library's roadmap and first work order will be written alongside that rewrite.
+M1 in progress. The library provides read-only image views and conversion to linear RGBA floats.
+Build and run the checks with JDK 25 and `mvn -B clean verify` after installing the pinned
+dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
+[M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.
 
 ## Planned scope
 
