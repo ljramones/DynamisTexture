@@ -3,3 +3,7 @@
 *.ktx2 binary
 *.dds binary
 *.hdr binary
+*.icc binary
+# Preserve the upstream CRLF bytes covered by the fixture manifest.
+src/test/resources/fixtures/pngsuite/PngSuite.README -text whitespace=cr-at-eol,-blank-at-eof,-space-before-tab
+src/test/resources/fixtures/pngsuite/PngSuite.LICENSE whitespace=-blank-at-eof
