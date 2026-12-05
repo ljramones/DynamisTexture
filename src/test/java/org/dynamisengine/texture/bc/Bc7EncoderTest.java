@@ -26,13 +26,13 @@ class Bc7EncoderTest {
           "7c1eef2c513c963be9732ac5a07047d63632e7bd2a7bd10ba7d85497bd951f24",
           "b802bc1ec9ea00a46c37a86bbf5ccedbf9b6484a10caf12b2df8b23989a4293f"},
       {"dbd77e9e474749c379339145c3e2580042b10633c383c4a51da2aeb342aed2da",
-          "db680dfb9503f7bfb5abb767aac1567be19d5452c2d552ed5b35e5abab9e98da",
-          "89fd324e9b25967db4474c2bb74250f4a45154da7403bdb9be90b76e7ab185a2"}
+          "bc021e49f87b08faf6ba10898a8b801d54c4342ce7eb3a4db19f97249009b2a6",
+          "d96f3b77d024467d37795e4be6a62dc5185a22e9bd93db337aab8395921654e1"}
   };
   static final double[][] FLOOR = {
       {52.255024, 44.021398, 48.799270},
       {52.656727, 44.458995, 49.086406},
-      {52.756056, 44.719424, 49.343122}
+      {52.756056, 44.726156, 49.390098}
   };
 
   @ParameterizedTest
@@ -89,6 +89,20 @@ class Bc7EncoderTest {
     }
     rgba[rgba.length - 1] = (byte) 254;
     assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(image, policy));
+  }
+
+  @Test void interiorPaletteReconstructsNarrowColorCluster() throws Exception {
+    // Native fern block 32 is lossless. Its green and blue are between the mode-4 endpoint
+    // grid positions. Red takes just two values and alpha is exactly zero.
+    byte[] source = new byte[64];
+    for (int i = 0; i < 16; i++) {
+      source[4 * i] = (byte) (i == 4 || i == 8 || i == 12 ? 78 : 77);
+      source[4 * i + 1] = 98;
+      source[4 * i + 2] = 45;
+    }
+    var blocks = Bc7Encoder.encode(Bc7Fixtures.image(4, 4, source),
+        new Bc7Settings(Bc7Settings.Quality.BEST, 1));
+    assertArrayEquals(source, Bc7Decoder.decodeBlock(blocks));
   }
 
   private static Image syntheticAlpha() {

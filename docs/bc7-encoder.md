@@ -16,6 +16,12 @@ Try both values of each stored p-bit. In mode 1 both endpoints in a subset share
 | BALANCED (default) | 3 | 2 |
 | BEST | All 64 (16 for mode 0) | 4 |
 
+## Quantized endpoint search
+
+For BEST in modes 4 and 5, the encoder also fits clusters whose component ranges span at most 32 codes. It places the centroid at each interior selector position in the lower half of the palette. A lookup gives the endpoint pair with the closest reconstructed byte, breaking ties toward a narrower interval. Endpoint reversal covers the upper half. The vector fit uses the same selector position for all of its channels. For a varying scalar plane, a second candidate maps its observed extrema to pairs of selector positions and chooses the quantized endpoints with the lowest error over the integer interval. Each candidate competes on actual per-texel squared error with the usual alpha constraints.
+
+On fern, fitting every partition gave 53.886518 dB RGBA PSNR. Interior centroid candidates raised that to 54.406863 dB, and scalar interval candidates raised it to 54.409444 dB. The locked all-core median increased from 2.831118 to 2.942737 seconds on the M4 Max. The same-mode oracle compared all reference mode 4, 5 and 7 blocks before this search was added.
+
 ## Alpha, edges and reproducibility
 
 R, G, B and nonconstant alpha each have unit weight. Under `PRESERVE`, only candidates for opaque blocks that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. For `NONE`, every input alpha must be 255. Only RGB contributes to the error, and every decoded alpha must be 254 or 255. The cooker selects `NONE` for a decoded source without an alpha channel and `PRESERVE` otherwise. The two-argument `Bc7Settings` constructor preserves alpha.
