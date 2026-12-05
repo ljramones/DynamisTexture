@@ -15,6 +15,10 @@ Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit in
 Generate linear-light mip levels with `MipGenerator.generate(image, MipSettings.defaults(), allocator)`.
 Use `Quantize.toRgba8(chain, ColorSpace.SRGB)` to produce eight-bit levels; alpha stays linear.
 
+Use `Ktx2Writer.write(texture, path)` to store RGBA8 or BC7 levels. To read a file without
+copying its level data, call `Ktx2Reader.read(path, arena)` and keep the arena open while using
+the texture. Set `DYNAMIS_TEXTURE_REQUIRE_KTX=true` to require KTX-Software 4.4.2 in local tests.
+
 Build and run the checks with JDK 25 and `mvn -B clean verify` after installing the pinned
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
 [M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.

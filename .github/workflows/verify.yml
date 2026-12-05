@@ -5,6 +5,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      DYNAMIS_TEXTURE_REQUIRE_KTX: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,5 +25,13 @@ jobs:
           echo '255cb2855ca4829ac965c10b99d61c046fd1b9b4b0f46ddaaade1c54ed761bff  dynamis-parent.zip' | sha256sum --check
           unzip -q dynamis-parent.zip
           sh dynamis-parent-1.0.1/install.sh
+      - name: Install KTX-Software 4.4.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output ktx.deb \
+            https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo 'ca635ed489d8bf54fac8d7687056c651193de0740830a7738cc034adc63e3027  ktx.deb' | sha256sum --check
+          sudo dpkg -i ktx.deb
+          ktx --version
       - name: Verify
         run: mvn -B -ntp clean verify
