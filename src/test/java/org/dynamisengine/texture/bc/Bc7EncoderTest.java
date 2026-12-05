@@ -1,0 +1,172 @@
+package org.dynamisengine.texture.bc;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.lang.foreign.MemorySegment;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import org.dynamisengine.texture.image.ColorSpace;
+import org.dynamisengine.texture.image.Image;
+import org.dynamisengine.texture.image.PixelFormat;
+import org.dynamisengine.texture.ktx2.VkFormat;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class Bc7EncoderTest {
+  static final List<String> CROPS = List.of("albedo", "cutout", "normal");
+  static final String[][] HASH = {
+      {"562d98684ac369f495af62cf4bf44e9bb274d30b88899dc6c095134eac8b7c3a",
+          "4928e04cb21b20ae03a2f318b9f5587b114503e54aa1ff745fa7929620d2ea4f",
+          "117da78acd006a3ad29d46a63a5007fa92a456d2692385fddfc82e79840b5e5f"},
+      {"5d0350ec0f2848fcf5ca6feeb628b0aaf1f996a51b67af715b03c951883f878c",
+          "7c1eef2c513c963be9732ac5a07047d63632e7bd2a7bd10ba7d85497bd951f24",
+          "b802bc1ec9ea00a46c37a86bbf5ccedbf9b6484a10caf12b2df8b23989a4293f"},
+      {"a43234a1e27c85f98c727ad39bc8a1f615d1232b88b9229bcc135d8515328053",
+          "254ad4ac250c4044420a84cd342616751e3f291fe9ff88979eb6762e08a3744d",
+          "5fd6b3495d595bb688688f9870a3146e37f679d3d229c5532608d42094413780"}
+  };
+  static final double[][] FLOOR = {
+      {52.255024, 44.021398, 48.799270},
+      {52.656727, 44.458995, 49.086406},
+      {52.693962, 44.549695, 49.147613}
+  };
+
+  @ParameterizedTest
+  @EnumSource(Bc7Settings.Quality.class)
+  void qualityRegressionAlphaAndModeHistogram(Bc7Settings.Quality quality) throws Exception {
+    int[] histogram = new int[8];
+    for (String name : List.of("albedo", "cutout", "normal", "synthetic", "binary")) {
+      Image input = switch (name) {
+        case "synthetic" -> Bc7Fixtures.synthetic();
+        case "binary" -> syntheticAlpha();
+        default -> Bc7Fixtures.crop(name);
+      };
+      var blocks = Bc7Encoder.encode(input, new Bc7Settings(quality, 1));
+      var parallel = Bc7Encoder.encode(input, new Bc7Settings(quality, 8));
+      assertEquals(-1, parallel.mismatch(blocks), name);
+      var decoded = Bc7Decoder.decode(blocks, input.width(), input.height(), input.colorSpace());
+      for (long at = 0; at < blocks.byteSize(); at += 16) {
+        int mode = Integer.numberOfTrailingZeros(blocks.get(Bc7Fixtures.BYTE, at) & 255);
+        histogram[mode]++;
+      }
+      checkAlpha(input, decoded);
+      if (CROPS.contains(name)) {
+        double psnr = Bc7Fixtures.psnr(input, decoded);
+        String sha = Bc7Fixtures.sha(blocks);
+        int row = quality.ordinal();
+        int col = CROPS.indexOf(name);
+        System.out.printf(Locale.ROOT, "%s %s %.6f %s%n", quality, name, psnr, sha);
+        assertTrue(psnr >= FLOOR[row][col] - 0.01);
+        assertEquals(HASH[row][col], sha, name);
+      }
+    }
+    System.out.println(quality + " modes " + Arrays.toString(histogram));
+    if (quality == Bc7Settings.Quality.BEST) {
+      assertTrue(Arrays.stream(histogram).allMatch(count -> count > 0));
+    }
+  }
+
+  private static Image syntheticAlpha() {
+    byte[] bytes = new byte[32 * 32 * 4];
+    var random = new Random(142);
+    random.nextBytes(bytes);
+    for (int i = 0; i < bytes.length / 4; i++) {
+      bytes[4 * i + 3] = (byte) (i / 128 % 2 == 0 || random.nextBoolean() ? 255 : 0);
+    }
+    return Bc7Fixtures.image(32, 32, bytes);
+  }
+
+  private static void checkAlpha(Image input, Image decoded) {
+    for (int y = 0; y < input.height(); y += 4) {
+      for (int x = 0; x < input.width(); x += 4) {
+        boolean binary = true;
+        for (int dy = y; dy < Math.min(y + 4, input.height()); dy++) {
+          for (int dx = x; dx < Math.min(x + 4, input.width()); dx++) {
+            int a = input.pixels().get(Bc7Fixtures.BYTE, dy * input.rowStride() + dx * 4L + 3) & 255;
+            binary &= a == 0 || a == 255;
+          }
+        }
+        if (binary) {
+          for (int dy = y; dy < Math.min(y + 4, input.height()); dy++) {
+            for (int dx = x; dx < Math.min(x + 4, input.width()); dx++) {
+              long at = dy * input.rowStride() + dx * 4L + 3;
+              assertEquals(input.pixels().get(Bc7Fixtures.BYTE, at),
+                  decoded.pixels().get(Bc7Fixtures.BYTE, dy * decoded.rowStride() + dx * 4L + 3));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test void everySolidColorMatchesOrBeatsReference() throws Exception {
+    var oracle = Bc7Fixtures.reference("solids");
+    byte[] source = new byte[480 * 500 * 4];
+    for (int y = 0; y < 500; y++) {
+      for (int x = 0; x < 480; x++) {
+        int block = y / 4 * 120 + x / 4;
+        int i = (480 * y + x) * 4;
+        if (block < 14739) {
+          int rgb = block / 3;
+          for (int c = 2; c >= 0; c--) {
+            source[i + c] = (byte) Math.round((rgb % 17) * 255 / 16.0);
+            rgb /= 17;
+          }
+          source[i + 3] = (byte) (block % 3 == 2 ? 255 : 128 * (block % 3));
+        } else {
+          Arrays.fill(source, i, i + 3, (byte) Math.min(255, block - 14739));
+          source[i + 3] = (byte) 255;
+        }
+      }
+    }
+    var blocks = Bc7Encoder.encode(Bc7Fixtures.image(480, 500, source),
+        new Bc7Settings(Bc7Settings.Quality.BEST, 8));
+    var ours = Bc7Decoder.decode(blocks, 480, 500, ColorSpace.SRGB);
+    for (int i = 0; i < source.length; i += 4) {
+      int ourMax = 0;
+      int refMax = 0;
+      for (int c = 0; c < 4; c++) {
+        int sample = source[i + c] & 255;
+        ourMax = Math.max(ourMax,
+            Math.abs(sample - (ours.pixels().get(Bc7Fixtures.BYTE, i + c) & 255)));
+        refMax = Math.max(refMax,
+            Math.abs(sample - (oracle.pixels().get(Bc7Fixtures.BYTE, i + c) & 255)));
+      }
+      assertTrue(ourMax <= refMax);
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1,1", "3,5", "5,3", "6,6"})
+  void partialBlocksIgnorePadding(int width, int height) throws Exception {
+    byte[] packed = new byte[width * height * 4];
+    new Random(42).nextBytes(packed);
+    int stride = 4 * width + 16;
+    byte[] padded = new byte[stride * height];
+    Arrays.fill(padded, (byte) 0xff);
+    for (int y = 0; y < height; y++) {
+      System.arraycopy(packed, 4 * width * y, padded, stride * y, 4 * width);
+    }
+    Image other = new Image(width, height, PixelFormat.RGBA8_UNORM, ColorSpace.SRGB, stride,
+        MemorySegment.ofArray(padded));
+    for (var q : Bc7Settings.Quality.values()) {
+      var settings = new Bc7Settings(q, 1);
+      var a = Bc7Encoder.encode(Bc7Fixtures.image(width, height, packed), settings);
+      assertEquals(-1, a.mismatch(Bc7Encoder.encode(other, settings)));
+      var decoded = Bc7Decoder.decode(a, width, height, ColorSpace.SRGB);
+      assertEquals((long) width * height * 4, decoded.pixels().byteSize());
+    }
+  }
+
+  @Test void formatFollowsStoredTransferAndRequiresRgba8() {
+    assertEquals(VkFormat.BC7_SRGB_BLOCK, Bc7Encoder.format(ColorSpace.SRGB));
+    assertEquals(VkFormat.BC7_UNORM_BLOCK, Bc7Encoder.format(ColorSpace.LINEAR));
+    var r = new Image(1, 1, PixelFormat.R8_UNORM, ColorSpace.LINEAR, 1,
+        MemorySegment.ofArray(new byte[1]));
+    assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(r, Bc7Settings.defaults()));
+  }
+}

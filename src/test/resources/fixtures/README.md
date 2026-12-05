@@ -8,6 +8,10 @@
 
 **Leaf cut-out** is a 128×128 crop at (0, 768) of Rico Cilliers’ CC0 *Potted Plant 02*. RGB comes from the 1K leaf diffuse PNG; alpha is the 1K leaf opacity sample scaled to 8 bits. Source SHA-256 values are `c664ad56c2117d82ea3b6907d0e6554f1d627da05e0f3e28f71e31bea98c667f` (diffuse) and `af56887c4a14b1ace924906529ee56d46ad102e0738bcdf53569a57ce1a56bd1` (opacity). [Asset and artist](https://polyhaven.com/a/potted_plant_02) · [License](https://polyhaven.com/license)
 
+**BC7 reference.** The 64×64 albedo and OpenGL tangent-space normal crops start at (256, 320) in Potted Plant 02’s 1K pot maps. Scale each stored 16-bit sample to eight bits with nearest rounding. The source PNGs have SHA-256 `8988e4ce4d985162e5753b9864eb0971c72532d6f1e9914a513b04570a5b3449` and `ca1e14ed985c58c4a3f64b48d1f9efd51e407e8e99eafa6d92ccab3e8de664b1`, respectively. [Albedo source](https://dl.polyhaven.org/file/ph-assets/Models/png/1k/potted_plant_02/potted_plant_02_pot_diff_1k.png) · [Normal source](https://dl.polyhaven.org/file/ph-assets/Models/png/1k/potted_plant_02/potted_plant_02_pot_nor_gl_1k.png)
+
+Generate the inputs with `java tools/bc7-compare/FixtureInputs.java DIR DIFFUSE.png NORMAL.png` and copy `mip/plant-leaves.png` to `DIR/cutout.png`. The generator fills 15,000 blocks with the 17³ RGB cube at three alpha codes, 256 opaque grays and five final white padding blocks. In that directory, run the pinned Linux executable as `bc7enc -U -u6 NAME.png NAME.dds NAME-decoded.png` for albedo, cutout, normal and solids. The executable writes decoded RGB and a separate grayscale RGB image containing decoded alpha. The tests read both. [Reference build and versions](../../../../tools/bc7-compare/README.md)
+
 **KTX2 reference** was created from the CC0 leaf crop with the release binary from KTX-Software 4.4.2. Reproduce it from the root of this repository.
 
 ```text
@@ -16,6 +20,20 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 
 | Path | Source and license | SHA-256 |
 |---|---|---|
+| `bc7/albedo-decoded.png` | Potted Plant 02, CC0 | `56e86db6cf955e916fb4c953010944467daa507df9ec1b079b2638a65d9338ef` |
+| `bc7/albedo-decoded_alpha.png` | Potted Plant 02, CC0 | `4875000699703b70c2e3462c43ebbeb7f684d0d589b2f1e8421a5ea84536dcf7` |
+| `bc7/albedo.dds` | Potted Plant 02, CC0 | `3327c291937e5d3b0ad067fa0f103c434abedfe67b4d2b71525be0a7362c57cc` |
+| `bc7/albedo.png` | Potted Plant 02, CC0 | `7c7ff838c4b62515796e0ca6344220b065e92217195b3a59f8f7d9fa6ef609bd` |
+| `bc7/cutout-decoded.png` | Potted Plant 02, CC0 | `0e3f4e51ea2fd456d8b617627ec80da2c9b46c8d14b9514ecf775ce9a400296e` |
+| `bc7/cutout-decoded_alpha.png` | Potted Plant 02, CC0 | `b0256506379ade9bc66a96038d7fad2cf408307a7a26098afb9cbaed6fcb073b` |
+| `bc7/cutout.dds` | Potted Plant 02, CC0 | `7b924601949a1f77093d905e1dcf4e991a7fcbab6dd014b81df5d44db7ec76eb` |
+| `bc7/normal-decoded.png` | Potted Plant 02, CC0 | `7fa45be7088c0305cc7c0fa70346f95f58ab0f63f52070727dd75f8288146821` |
+| `bc7/normal-decoded_alpha.png` | Potted Plant 02, CC0 | `baa84a3b6f2095c018733a28fb9504c42e2cb7e5165ede1fd864de2a91d9b543` |
+| `bc7/normal.dds` | Potted Plant 02, CC0 | `0672939e1e1f89af342cee9d24a3840820201fcb1863c98a7ca8171015f9dde8` |
+| `bc7/normal.png` | Potted Plant 02, CC0 | `563e881103952b2a6f7a877612749e25118b491f13786227118431c57f39afb0` |
+| `bc7/solids-decoded.png` | Generated solid grid | `30ea787babd67bd009017ff03afaedbe53e13de2ba0a47f65cfc04f7ddc630e3` |
+| `bc7/solids-decoded_alpha.png` | Generated solid grid | `df8b29f4c9ce71121c8d8d5f250bba9c6365875a64cbae89bc0d26548b269f8a` |
+| `bc7/solids.dds` | Generated solid grid | `f544011dabbd5cb7fd0b4ec3fd7c5e72d682bf33c5d5d1495ac8f2ec1390fef4` |
 | `ktx2/plant-leaves.ktx2` | KTX-Software 4.4.2, CC0 source image | `32c1641e92d909e7b9885c336f4bfe2fd03df8df0ca9e41bd13afe2a5b9759a1` |
 | `mip/plant-leaves.png` | Potted Plant 02, CC0 | `ddf0f7d813a971fc0d409c3284b27eb833ee3f281ba857b78a1f9865ee0b277f` |
 | `icc/LICENSE` | Compact ICC Profiles, CC0 | `469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9` |
