@@ -588,7 +588,7 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 
 | Phase | Items | PR | Merged | Notes |
 |---|---|---|---|---|
-| 0 | S1–S6, I1–I4 | | | |
+| 0 | S1–S6, I1–I4 | [#1](https://github.com/ljramones/DynamisTexture/pull/1) | See PR merge record | Image model, Java-only guardrails and hosted verification. Rule 1 baseline exception applied. |
 | 1 | P1–P7 | | | |
 | 2 | F1–F8 | | | |
 | 3 | K1–K3 | | | |
