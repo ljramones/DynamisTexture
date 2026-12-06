@@ -1,4 +1,27 @@
-# BC1–BC5 reference fixtures
+# Texture comparison tools
+
+The M1 `tools/bc7-compare` commands remain reproducible at tag `v0.1.0`. Current `bc7` mode forwards to the original gate, build and timing drivers. The bounded idle wait and the source-launcher regression test apply at the new path. [BC7 commands and build](bc7.md)
+
+## Inputs and commands
+
+Run from the repository root with JDK 25 after `mvn -B compile`. The twelve prepared source PNGs are unchanged. The input generator verifies their SHA-256 values, produces per-format planes and checks each raw digest. BC4 uses data red, albedo green or source alpha. BC5 uses red and green. The reference PNGs carry unsigned samples, with green duplicated into red only when extracting a single green channel. [Source manifest](../corpus/corpus.tsv) · [Derived hashes](../corpus/format-inputs.tsv)
+
+```sh
+java -cp target/classes tools/texture-compare/TextureInputs.java "$CORPUS" "$WORK/inputs"
+java -cp target/classes tools/texture-compare/TextureCompare.java BC4 encode "$CORPUS" "$WORK" BEST all
+java -cp target/classes tools/texture-compare/TextureCompare.java BC4 determinism "$CORPUS" "$WORK" BEST all
+java -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 rgbcx hr40 quality "$BC7ENC"
+java -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 amd s0 quality docker exec texture-m2-reference /opt/amd/compressonatorcli-bin
+java -cp target/classes tools/texture-compare/TextureReport.java BC4 "$CORPUS" "$WORK" java BEST quality "$WORK/bc4.csv"
+java -cp target/classes tools/texture-compare/ScalarGate.java "$CORPUS" "$WORK" "$M1_RESULTS"
+java -cp target/classes tools/texture-compare/ColourModels.java "$BC7ENC" "$WORK/model-check"
+```
+
+The format argument accepts BC1–BC5, BC4_S and BC5_S. Java qualities are FAST, BALANCED and BEST. Native colour settings are L0–L18. Scalar settings are hl, hr5, hr10, hr20 and hr40. The pinned parser clamps hr40 to 32. AMD speed levels s0/s1/s2 select normal (highest quality), fast and superfast. Supply the BC1 refinement count too, for example s0r2. For Docker mount `WORK` at `/work` and point the command at the pinned binary inside the container. [Fallback installation](#reproduce)
+
+Use `bc7 compare`, `bc7 java`, `bc7 native` and `bc7 build` with the arguments of the corresponding M1 drivers. The determinism mode compares digests at 1, 2, 8 and all available processors. For times, prefix each Java command with the shared DynamisGPU lock wrapper. Choose `time` in the Java driver or replace `quality` with `one` or `all` in the native driver. Run native one before all for the matched per-image overhead. Java takes the middle of seven wall times after three warmups. Both drivers sample load before each measured step and abort after the configurable idle deadline. The report prints the median across images. BC2 and signed formats have Java-only timings. [Idle policy](bc7.md#options-verified-with-the-pinned-executable)
+
+The CSV reports exact SSE scaled by 35² for scalar planes, decoded-code PSNR and SSIM, coverage and alpha changes where applicable, and reconstructed normal angular errors. BC1/BC3 also report RGB PSNR under the NVIDIA and AMD colour models. The model check compares all stored channels against the pinned tool's unpacked PNGs for each model. [G2 results and normal angles](../../docs/benchmarks/bc45-g2-2026-12-06.md)
 
 ## Reference builds
 

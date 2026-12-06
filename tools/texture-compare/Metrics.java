@@ -53,7 +53,7 @@ record Metrics(double rgbMse, double rgbPsnr, double alphaMse, double alphaPsnr,
   }
 
   // All complete 11x11 Gaussian windows. Five first and second moments, computed separably.
-  private static double ssim(byte[] a, byte[] b, int w, int h, int channel) {
+  static double ssim(byte[] a, byte[] b, int w, int h, int channel) {
     double[] weights = new double[11];
     double norm = 0;
     for (int i = 0; i < 11; i++) {

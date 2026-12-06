@@ -24,11 +24,12 @@ final class BlockSearch implements BlockDriver.Worker {
   private final boolean unusedAlpha;
 
   BlockSearch(BlockSettings settings) {
-    shortlist = new int[switch (settings.quality()) {
+    int partitions = switch (settings.quality()) {
       case FAST -> 1;
       case BALANCED -> 3;
       case BEST -> 64;
-    }];
+    };
+    shortlist = new int[partitions];
     iterations = switch (settings.quality()) {
       case FAST -> 1;
       case BALANCED -> 2;

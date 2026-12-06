@@ -30,7 +30,7 @@ class TimingLoadTest {
     Files.writeString(manifest, rows);
     Path output = dir.resolve("driver.log");
     var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin/java").toString(),
-        "-Ddynamis.texture.idleTimeoutSeconds=1", "tools/bc7-compare/NativeRuns.java",
+        "-Ddynamis.texture.idleTimeoutSeconds=1", "tools/texture-compare/NativeRuns.java",
         manifest.toString(), dir.toString(), dir.toString(), dir.resolve("unused-encoder").toString(),
         "ispc", "highest", "one").redirectErrorStream(true).redirectOutput(output.toFile()).start();
     try {

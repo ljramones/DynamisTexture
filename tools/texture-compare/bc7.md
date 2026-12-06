@@ -1,6 +1,6 @@
 # BC7 reference
 
-Run `java tools/bc7-compare/Bc7Compare.java --build-reference`. The Java launcher checks out commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` and runs CMake and GNU Make in `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. On Apple Silicon with ISPC, it builds `neon-i32x4/bc7enc` and `neon-i32x8/bc7enc`. Other ISPC hosts use `ispc/bc7enc`. `--cpp-only` or a missing ISPC executable selects `cpp/bc7enc`. CI consumes the small frozen conformance files. [Upstream source](https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0)
+Run `java tools/texture-compare/Bc7Compare.java --build-reference`. The Java launcher checks out commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` and runs CMake and GNU Make in `~/.cache/dynamis-texture/bc7enc_rdo/<commit>/`. On Apple Silicon with ISPC, it builds `neon-i32x4/bc7enc` and `neon-i32x8/bc7enc`. Other ISPC hosts use `ispc/bc7enc`. `--cpp-only` or a missing ISPC executable selects `cpp/bc7enc`. CI consumes the small frozen conformance files. [Upstream source](https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0)
 
 ## Toolchains used
 
@@ -25,7 +25,7 @@ Hold the DynamisGPU lock throughout each timing run. Before a native process or 
 
 ## Supplied comparison corpus
 
-The [manifest](corpus.tsv) contains the exact original PNG URLs, their SHA-256 values, CC0 license, category, and the finished 2K input SHA-256. Save the source and optional opacity URLs under their original basenames in one directory. Run `java tools/bc7-compare/PrepareCorpus.java tools/bc7-compare/corpus.tsv SOURCES CORPUS`. This offline step verifies the original downloads, converts 16-bit samples by nearest rounding, expands grayscale to RGB, and combines the opacity maps. Cut-outs threshold alpha at 128, while smooth-alpha cases keep the original intermediate samples. Stored DEFLATE blocks keep the prepared PNG hashes independent of zlib version.
+The [manifest](../corpus/corpus.tsv) contains the exact original PNG URLs, their SHA-256 values, CC0 license, category, and the finished 2K input SHA-256. Save the source and optional opacity URLs under their original basenames in one directory. Run `java tools/texture-compare/PrepareCorpus.java tools/corpus/corpus.tsv SOURCES CORPUS`. This offline step verifies the original downloads, converts 16-bit samples by nearest rounding, expands grayscale to RGB, and combines the opacity maps. Cut-outs threshold alpha at 128, while smooth-alpha cases keep the original intermediate samples. Stored DEFLATE blocks keep the prepared PNG hashes independent of zlib version.
 
 ## Running the comparison
 
@@ -42,4 +42,4 @@ Supply `-Xmx2g -cp target/classes` to the Java launcher for the last three progr
 
 For T-G2, run the selected reference at `ispc highest one` and Java at `best-time one`. For T-G3, fill the remaining measurements with ISPC `lower` and C++ `all` at both thread counts, Java `lower-time one` and Java `time all`. Run `RepeatTimings.java manifest corpus results bc7enc` with `-Xmx2g -cp target/classes` under the lock before the final `Compare curve`. If the first all-core estimate is nonpositive, it retains that observation and adds five paired single/all process measurements, alternating thread order. The curve uses the mean of all six matched estimates and flags any result below the overhead method’s resolution. It compares all four decoded channels of every native output against the reference PNGs and verifies the Java alpha policy. The CSV includes timings, per-image errors, coverage, SSIM and counts for all eight modes. [Exact commands and results](../../docs/benchmarks/bc7-2026-12-06.md)
 
-To reproduce the pre-search fern diagnostic, use encoder revision `39b0a65`. Compile `FernOracle.java` with `javac -cp target/classes -sourcepath tools/bc7-compare -d target/oracle tools/bc7-compare/FernOracle.java`. Run `java -Xmx2g -cp target/classes:target/oracle FernOracle manifest corpus neon4-results` against the highest-quality native fern output.
+To reproduce the pre-search fern diagnostic, use encoder revision `39b0a65`. Compile `FernOracle.java` with `javac -cp target/classes -sourcepath tools/bc7-compare -d target/oracle tools/texture-compare/FernOracle.java`. Run `java -Xmx2g -cp target/classes:target/oracle FernOracle manifest corpus neon4-results` against the highest-quality native fern output.
