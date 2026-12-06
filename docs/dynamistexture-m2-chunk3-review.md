@@ -1,7 +1,44 @@
-# M2 chunk 3 review (Phase 4): the MA4 stops
+# M2 chunk 3 review (Phase 4): the MA4 stops and their resolution
 
-Status: Interim review, 2026-12-06, of draft PR #14: first stop at `058ed6b` (CR24), second at `a43f9d7`
-(CR25, below). The full chunk 3 review follows when Phase 4 merges.
+Status: Interim review, 2026-12-06, of draft PR #14. The stops were at `058ed6b` (CR24), `a43f9d7` (CR25),
+`b937c3b` (CR26) and `4ca35ed` (CR27). The full chunk 3 review follows when Phase 4 merges.
+
+## Fourth stop, and ending the stops (CR27)
+
+**The stop.** `grass.png` under `NORMAL` usage, `KAISER` and `CLAMP`, level 1, texel (351, 15): red 74 in
+0.1.0, and 77 under CR26. The filtered vector had a length of about 3 × 10⁻⁶. Normalizing each
+implementation's vector in double precision reproduced its code, so this is the normalization's
+ill-conditioning, not an arithmetic error. PR #14 is a draft at `4ca35ed`. GitHub CI (run 47705586661)
+passed without the corpus; the local corpus run failed only here. CR26 resolved the three earlier texels:
+- (55, 4) has κ = 1.00 and now matches exactly;
+- (50, 21) has κ = 172.9, so it is exempt;
+- (22, 26) has κ = 16.17, so it is exempt.
+
+**Why the stops kept coming: the test design, which was the reviewer's.**
+- MA4 demanded ±1 at every texel and stopped at the first failure.
+- So each run uncovered just one more place where the answer is undefined: dividing by near-zero alpha,
+  then normalizing a near-zero vector.
+- The exemptions were added one symptom at a time.
+
+### CR27. A complete exception rule, and no more stops for rounding
+
+**Fix** (the work order's MA4 is rewritten):
+- **The exceptions are complete.** The specification has only three operations whose result can be
+  undefined:
+  - colour divided by filtered alpha;
+  - a normal divided by its filtered length;
+  - coverage preservation's discrete search for a scale.
+
+  Each now has one exception, using the same two tests for both divisions: the divisor is below 1/510,
+  or the cancellation factor κ is over 16. Under coverage preservation, alpha answers to the coverage
+  bound. Nothing else in the specification divides by data, so no new category can appear.
+- **Run the whole matrix before reporting.** Collect every out-of-bound value with its diagnostics, rather
+  than stopping at the first.
+- **Fix defects without stopping.** A violation outside the exceptions is an implementation defect: fix
+  it in the phase and continue. Stop only if the specification itself must change.
+
+**Also before merge:** Checkstyle is at 37 warnings against the baseline of 35, and the roadmap's quality
+gate says the count must not rise. Fix the two new warnings.
 
 ## Third stop and the resolution (CR26)
 

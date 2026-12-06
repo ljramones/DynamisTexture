@@ -337,18 +337,28 @@ SNORM.
 - Keep 0.1.0's double-precision generator in test scope as an oracle, copied from `v0.1.0`.
 - Run it on the committed crops, generated edge cases (odd sizes, 1×N and N×1) and the corpus, for every
   filter, edge mode and usage.
-- Every quantized 8-bit value is within 1 of the oracle's, with two exceptions for alpha-weighted colour
-  only. In both, the colour is a ratio that no finite precision pins down (CR25, CR26):
-  - **Invisible texels:** the oracle's filtered alpha, before coverage scaling, is below 1/510, so it
-    stores as 0 at 8 bits.
-  - **Cancellation:** κ = Σ |wᵢ wⱼ| αᵢⱼ / |Σ wᵢ wⱼ αᵢⱼ| exceeds 16. Compute it over the texel's 2D
-    footprint from the oracle's previous level, with M1's real-valued weights. Above 16, `KAISER`'s
-    negative lobes cancel more than 94% of the alpha.
-  - For exempt texels, report the count and the largest colour difference for each combination, with no
-    bound. Alpha keeps the bound everywhere.
-  - **Stop only for a difference over 1 outside both exceptions.** With 24-bit values and weights, that
-    would mean a defect, not rounding.
-  - Report κ for the three texels that stopped Phase 4 before.
+- **How to run it (CR27):** run the whole matrix (every crop, generated case, corpus image, filter,
+  edge mode and usage) to the end. Collect every out-of-bound value with its diagnostics, rather than
+  stopping at the first.
+- **The bound:** every quantized 8-bit value is within 1 of the oracle's, except where the result is
+  undefined.
+  - **Why the exceptions are complete:** the specification has only three operations whose result can be
+    undefined. Two are divisions by a computed quantity, and one is a discrete search. Each has one
+    exception, so nothing else can be exempt.
+  - **Alpha weighting** divides colour by filtered alpha. Colour is exempt where the oracle's filtered
+    alpha, before coverage scaling, is below 1/510, or where κ = Σ |wᵢⱼ| αᵢⱼ / |Σ wᵢⱼ αᵢⱼ| exceeds 16.
+  - **Normal renormalization** divides by the filtered vector's length. The normal's components are
+    exempt where that length is below 1/510, or where κ = Σ |wᵢⱼ| ‖nᵢⱼ‖ / ‖Σ wᵢⱼ nᵢⱼ‖ exceeds 16.
+    This includes `NORMAL` usage on images that are not normal maps.
+  - **Coverage preservation** chooses a scale by a discrete search. Under it, alpha is held to the
+    coverage bound below instead of ±1.
+  - **Computing κ:** over the texel's 2D footprint, from the oracle's previous level, with M1's
+    real-valued weights (wᵢⱼ = wᵢ · wⱼ). Above 16, cancellation removes more than 94% of the quantity
+    being divided by.
+- **Report** the exempt counts and the largest differences for each combination and each exception, and
+  κ for the texels that stopped Phase 4 earlier.
+- **Violations outside the exceptions are defects:** fix them within the phase and keep going. Stop only
+  if the specification itself must change.
 - Under coverage preservation, each level's coverage matches the oracle's to within one texel. Report
   the largest alpha difference.
 - Report, for each combination, the share of values that differ.
