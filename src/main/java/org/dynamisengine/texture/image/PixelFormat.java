@@ -21,7 +21,9 @@ public enum PixelFormat {
   /** Sixteen-bit red, green, blue and straight alpha. */
   RGBA16_UNORM(4, 2),
   /** Binary32 red, green, blue and straight alpha. */
-  RGBA32_SFLOAT(4, 4);
+  RGBA32_SFLOAT(4, 4),
+  /** Four signed little-endian int32 components with 24 fractional bits (one is 16777216). */
+  RGBA32_Q24(4, 4);
 
   private final int channels;
   private final int bytes;

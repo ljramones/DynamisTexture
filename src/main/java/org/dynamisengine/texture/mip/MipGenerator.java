@@ -3,24 +3,31 @@ package org.dynamisengine.texture.mip;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SegmentAllocator;
-import java.lang.foreign.ValueLayout;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.concurrent.ForkJoinPool;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
-import org.dynamisengine.texture.image.Images;
 import org.dynamisengine.texture.image.PixelFormat;
 
-/** Builds mip levels in linear light using separable spatial filtering. */
+/** Builds reproducible linear Q24 levels using the CPU reference plan for GPU-2. */
 public final class MipGenerator {
-  static final ValueLayout.OfFloat FLOAT =
-      ValueLayout.JAVA_FLOAT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
-
   private MipGenerator() {}
+
+  /** Builds the integer tables for CPU or GPU-2 execution.
+   *
+   * @param width source width
+   * @param height source height
+   * @param format source pixel format
+   * @param space source colour space
+   * @param settings filter and material policy
+   * @return immutable plan in descending level order
+   */
+  public static MipPlan plan(int width, int height, PixelFormat format, ColorSpace space,
+      MipSettings settings) {
+    return MipPlan.build(width, height, format, space, settings);
+  }
 
   /** Builds levels with automatic storage lifetime.
    *
@@ -37,127 +44,75 @@ public final class MipGenerator {
    * @param image source image
    * @param settings filter and material policy
    * @param allocator storage for all returned levels
-   * @return linear RGBA float levels with straight alpha
+   * @return linear RGBA32_Q24 levels with straight alpha
    */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator) {
+    var plan = plan(image.width(), image.height(), image.format(), image.colorSpace(), settings);
     int workers = Math.min(settings.parallelism(), Runtime.getRuntime().availableProcessors());
     try (Arena shared = Arena.ofShared();
         ForkJoinPool pool = workers > 1 ? new ForkJoinPool(workers) : null) {
       var levels = new ArrayList<Image>();
-      int w = image.width();
-      int h = image.height();
-      Image base = baseLevel(image, settings, allocator);
+      var base = baseLevel(image, settings, allocator);
       levels.add(base);
+      long baseSize = (long) base.width() * base.height();
+      long hits = plan.threshold() < 0 ? 0
+          : IntegerCoverage.baseHits(base.pixels(), plan.threshold());
       MemorySegment previous = base.pixels();
-      if (pool != null && (w > 1 || h > 1)) {
-        // Workers must also support sources/destinations owned by a confined caller arena.
-        previous = shared.allocate(base.pixels().byteSize(), 4);
+      if (pool != null && plan.levels().size() > 1) {
+        previous = shared.allocate(previous.byteSize(), 4);
         previous.copyFrom(base.pixels());
       }
       boolean weighted = settings.alphaWeighted() && image.format().hasAlpha()
           && !settings.normalMap();
-      double threshold = settings.alphaCoverageThreshold().orElse(0);
-      double target = settings.alphaCoverageThreshold().isPresent()
-          ? coverage(previous, threshold, 1) : 0;
-      while (w > 1 || h > 1) {
-        int dw = Math.max(1, w / 2);
-        int dh = Math.max(1, h / 2);
-        var raw = shared.allocate((long) dw * dh * 16, 4);
-        downsample(previous, w, h, raw, dw, dh, weighted, !image.format().isFloat(),
-            settings, pool);
-        var output = allocator.allocate(raw.byteSize(), 4);
+      for (int i = 1; i < plan.levels().size(); i++) {
+        var shape = plan.levels().get(i);
+        var source = plan.levels().get(i - 1);
+        long size = size(shape.width(), shape.height());
+        var raw = shared.allocate(size, 4);
+        downsample(previous, source, shape, raw, weighted, settings.normalMap(), pool);
+        var output = allocator.allocate(size, 4);
         output.copyFrom(raw);
-        if (settings.alphaCoverageThreshold().isPresent()) {
-          preserveCoverage(output, threshold, target);
+        if (plan.threshold() >= 0) {
+          IntegerCoverage.preserve(output, plan.threshold(), hits, baseSize);
         }
-        levels.add(level(dw, dh, output));
+        levels.add(level(shape.width(), shape.height(), output));
         previous = raw;
-        w = dw;
-        h = dh;
       }
       return new MipChain(levels, allocator);
     }
   }
 
-  /** Converts level zero to working pixels, applying the same normal-map policy as a full chain.
+  /** Converts level zero and applies the material's normal-map policy.
    *
    * @param image source image
    * @param settings material policy
    * @param allocator storage for the result
-   * @return full-resolution linear RGBA float level
+   * @return full-resolution linear RGBA32_Q24 level
    */
   public static Image baseLevel(Image image, MipSettings settings, SegmentAllocator allocator) {
-    if (!settings.normalMap()) {
-      return Images.toWorking(image, allocator);
-    }
-    try (Arena scratch = Arena.ofConfined()) {
-      Image vectors = Images.toWorking(image.withColorSpace(ColorSpace.LINEAR), scratch);
-      var pixels = allocator.allocate(vectors.pixels().byteSize(), 4);
-      pixels.copyFrom(vectors.pixels());
-      for (long at = 0; at < pixels.byteSize(); at += 16) {
-        normalize(pixels, at);
-      }
-      return level(image.width(), image.height(), pixels);
-    }
+    var pixels = allocator.allocate(size(image.width(), image.height()), 4);
+    IntegerPixels.expand(image, pixels, settings.normalMap());
+    return level(image.width(), image.height(), pixels);
   }
 
-  private static Image level(int width, int height, MemorySegment pixels) {
-    return new Image(width, height, PixelFormat.RGBA32_SFLOAT, ColorSpace.LINEAR,
-        width * 16L, pixels);
+  private static long size(int w, int h) {
+    return Math.multiplyExact((long) w * h, 16);
   }
 
-  private static void downsample(MemorySegment source, int sw, int sh, MemorySegment dest,
-      int dw, int dh, boolean weighted, boolean ldr, MipSettings settings, ForkJoinPool pool) {
-    var xs = AxisWeights.build(sw, dw, settings);
-    var ys = AxisWeights.build(sh, dh, settings);
-    int channels = weighted ? 7 : 4;
+  private static Image level(int w, int h, MemorySegment pixels) {
+    return new Image(w, h, PixelFormat.RGBA32_Q24, ColorSpace.LINEAR, w * 16L, pixels);
+  }
+
+  static void downsample(MemorySegment src, MipPlan.Level source, MipPlan.Level dest,
+      MemorySegment output, boolean weighted, boolean normal, ForkJoinPool pool) {
     try (Arena scratch = Arena.ofShared()) {
-      var horizontal = scratch.allocate((long) dw * sh * channels * 4, 4);
-      rows(sh, pool, y -> {
-        double[] sum = new double[channels];
-        for (int x = 0; x < dw; x++) {
-          Arrays.fill(sum, 0);
-          AxisWeights taps = xs[x];
-          for (int j = 0; j < taps.indices().length; j++) {
-            long at = ((long) y * sw + taps.indices()[j]) * 16;
-            double weight = taps.weights()[j];
-            double alpha = source.get(FLOAT, at + 12);
-            sum[3] += weight * alpha;
-            for (int c = 0; c < 3; c++) {
-              double colour = source.get(FLOAT, at + 4 * c);
-              sum[c] += weight * colour;
-              if (weighted) {
-                sum[4 + c] += weight * (colour * alpha);
-              }
-            }
-          }
-          long index = ((long) y * dw + x) * channels;
-          for (int c = 0; c < channels; c++) {
-            horizontal.setAtIndex(FLOAT, index + c, (float) sum[c]);
-          }
-        }
-      });
-      rows(dh, pool, y -> {
-        double[] sum = new double[channels];
-        AxisWeights taps = ys[y];
-        for (int x = 0; x < dw; x++) {
-          Arrays.fill(sum, 0);
-          for (int j = 0; j < taps.indices().length; j++) {
-            long index = ((long) taps.indices()[j] * dw + x) * channels;
-            for (int c = 0; c < channels; c++) {
-              sum[c] += taps.weights()[j] * horizontal.getAtIndex(FLOAT, index + c);
-            }
-          }
-          long at = ((long) y * dw + x) * 16;
-          for (int c = 0; c < 4; c++) {
-            double v = weighted && c < 3 && sum[3] != 0 ? sum[4 + c] / sum[3] : sum[c];
-            dest.set(FLOAT, at + 4 * c, (float) (ldr ? Math.clamp(v, 0, 1) : v));
-          }
-          if (settings.normalMap()) {
-            normalize(dest, at);
-          }
-        }
-      });
+      long count = (long) dest.width() * source.height();
+      int channels = weighted ? 7 : 4;
+      var intermediate = scratch.allocate(Math.multiplyExact(count, channels * 4L), 4);
+      rows(source.height(), pool,
+          y -> IntegerFilter.horizontal(src, source.width(), dest, y, intermediate, channels));
+      rows(dest.height(), pool,
+          y -> IntegerFilter.vertical(output, dest, y, intermediate, channels, normal));
     }
   }
 
@@ -166,54 +121,6 @@ public final class MipGenerator {
       IntStream.range(0, count).forEach(row);
     } else {
       pool.submit(() -> IntStream.range(0, count).parallel().forEach(row)).join();
-    }
-  }
-
-  private static void normalize(MemorySegment pixels, long at) {
-    double x = 2.0 * pixels.get(FLOAT, at) - 1;
-    double y = 2.0 * pixels.get(FLOAT, at + 4) - 1;
-    double z = 2.0 * pixels.get(FLOAT, at + 8) - 1;
-    double length = StrictMath.sqrt(x * x + y * y + z * z);
-    boolean valid = length >= 1e-12;
-    pixels.set(FLOAT, at, (float) ((1 + (valid ? x / length : 0)) * 0.5));
-    pixels.set(FLOAT, at + 4, (float) ((1 + (valid ? y / length : 0)) * 0.5));
-    pixels.set(FLOAT, at + 8, (float) ((1 + (valid ? z / length : 1)) * 0.5));
-  }
-
-  private static double coverage(MemorySegment pixels, double threshold, double scale) {
-    long count = 0;
-    for (long at = 12; at < pixels.byteSize(); at += 16) {
-      if ((float) Math.min(1, pixels.get(FLOAT, at) * scale) >= threshold) {
-        count++;
-      }
-    }
-    return (double) count / (pixels.byteSize() / 16);
-  }
-
-  private static void preserveCoverage(MemorySegment pixels, double threshold, double target) {
-    double lo = 0;
-    double hi = 4;
-    double best = lo;
-    double error = Math.abs(coverage(pixels, threshold, lo) - target);
-    // Include both endpoints, then retain the closest of the 24 bisection samples.
-    for (int i = 0; i <= 24; i++) {
-      double scale = i == 0 ? hi : (lo + hi) / 2;
-      double fraction = coverage(pixels, threshold, scale);
-      double distance = Math.abs(fraction - target);
-      if (distance < error || Double.compare(distance, error) == 0 && scale < best) {
-        best = scale;
-        error = distance;
-      }
-      if (i > 0) {
-        if (fraction >= target) {
-          hi = scale;
-        } else {
-          lo = scale;
-        }
-      }
-    }
-    for (long at = 12; at < pixels.byteSize(); at += 16) {
-      pixels.set(FLOAT, at, (float) Math.min(1, pixels.get(FLOAT, at) * best));
     }
   }
 }

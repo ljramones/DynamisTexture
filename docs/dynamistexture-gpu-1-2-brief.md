@@ -111,9 +111,14 @@ for byte.
   - coverage preservation (integer counting, by a fixed-order reduction or integer atomics, both exact);
   - normal renormalization (integer square root and rounded division);
   - quantization to `RGBA8`, `R8`, `RG8` and the SNORM targets through the plan's threshold tables.
-- **64-bit integers.** The specification lists every place it needs them. Confirm `INT64` on all three
-  lanes before writing kernels. If a lane lacks it, report it to DynamisTexture's reviewer through the
-  owner; the specification can be revised, for example by splitting products.
+- **64-bit integers are required throughout.**
+  - Levels hold 24-bit fixed point in 32-bit containers.
+  - Weights sum to 2²⁴, so every filter product, accumulator and division is 64-bit. This was settled in
+    DynamisTexture's chunk 3 review, after 16-bit working values proved too coarse at low alpha.
+  - Confirm `INT64` on all three lanes before writing kernels. If a lane lacks it, report it to
+    DynamisTexture's reviewer through the owner.
+  - Expect integer multiply-add to cost more than float on some GPUs. Mip generation is mostly limited by
+    memory bandwidth, so measure before optimizing.
 - **API.** Mirror the noise connector: one entry point keeps levels on the device for GPU-3 and GPU-4,
   and one reads them back.
 - **Contract.** `AccuracyContract(Order.FIXED, Bound.exact(), "MipGenerator.generate")`.

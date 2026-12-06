@@ -52,8 +52,12 @@ class MipGeneratorTest {
   static MipSettings policy(MipSettings.Filter f, MipSettings.EdgeMode e) {
     return settings(f, e, false, false, OptionalDouble.empty(), 1);
   }
-  static float sample(Image i, int x, int y, int c) {
-    return i.pixels().get(LE, y*i.rowStride()+(4L*x+c)*4);
+  static double sample(Image i, int x, int y, int c) {
+    if (i.format() == PixelFormat.RGBA32_SFLOAT) {
+      return i.pixels().get(LE, y*i.rowStride()+(4L*x+c)*4);
+    }
+    assertEquals(PixelFormat.RGBA32_Q24, i.format());
+    return i.pixels().get(IntegerPixels.Q24, y*i.rowStride()+(4L*x+c)*4) * 0x1.0p-24;
   }
 
   @ParameterizedTest
@@ -105,7 +109,10 @@ class MipGeneratorTest {
       var levels = MipGenerator.generate(src, policy(BOX, CLAMP), arena).levels();
       for (int c = 0; c<4; c++) {
         double expected = mean(src, c);
-        for (var level : levels) assertEquals(expected, mean(level, c), expected*1e-6);
+        for (int i = 0; i < levels.size(); i++) {
+          // Two rounded passes per level and the Q24 residual assignment on odd axes.
+          assertEquals(expected, mean(levels.get(i), c), (1 + 9 * i) * 0x1.0p-24);
+        }
       }
     }
   }
@@ -197,7 +204,7 @@ class MipGeneratorTest {
     return MipGenerator.generate(src, settings(KAISER, WRAP, true, true, OptionalDouble.empty(), 4));
   }
 
-  @Test void floatNormalsHaveUnitLength() {
+  @Test void workingNormalsHaveUnitLength() {
     for (Image level : normals().levels()) {
       for (int y = 0; y < level.height(); y++) {
         for (int x = 0; x < level.width(); x++) {
@@ -205,7 +212,7 @@ class MipGeneratorTest {
           for (int c = 0; c < 3; c++) {
             squared += StrictMath.pow(2 * sample(level, x, y, c) - 1, 2);
           }
-          assertEquals(1, StrictMath.sqrt(squared), 1e-5);
+          assertEquals(1, StrictMath.sqrt(squared), 3e-5);
         }
       }
     }
@@ -248,7 +255,7 @@ class MipGeneratorTest {
   void mirrorPreservesLeftRightSymmetry(MipSettings.Filter filter) {
     var src = floats(29, 7, (x, y, c) -> ((Math.min(x, 28-x)*29+y*11+c*7)%53)/52.);
     for (Image level : MipGenerator.generate(src, policy(filter, MIRROR)).levels()) {
-      assertChannels(level, (x, y, c) -> sample(level, level.width() - 1 - x, y, c), 1e-6);
+      assertChannels(level, (x, y, c) -> sample(level, level.width() - 1 - x, y, c), 4.0 / (1 << 24));
     }
   }
 
@@ -259,7 +266,7 @@ class MipGeneratorTest {
   void constantSurvivesEachKernelAndEdge(MipSettings.Filter f, MipSettings.EdgeMode edge) {
     var src = floats(3, 9, (x, y, c) -> .25+c/8.);
     for (Image level : MipGenerator.generate(src, policy(f, edge)).levels()) {
-      assertChannels(level, (x, y, c) -> 0.25 + c / 8.0, 1e-7);
+      assertChannels(level, (x, y, c) -> 0.25 + c / 8.0, 0);
     }
   }
 
@@ -282,10 +289,20 @@ class MipGeneratorTest {
   void parallelismDoesNotChangeAnySample(MipSettings.Filter filter) {
     Image src = floats(37, 64, (x, y, c) -> ((x*47+y*23+c*29)%121)/120.);
     try (var arena = Arena.ofConfined()) {
-      var one = MipGenerator.generate(src, settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 1), arena);
-      var eight = MipGenerator.generate(src, settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 8), arena);
-      for (int i = 0; i<one.levels().size();i++)
-        assertEquals(-1, one.levels().get(i).pixels().mismatch(eight.levels().get(i).pixels()));
+      for (var policy : List.of(
+          settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 1),
+          settings(filter, WRAP, false, true, OptionalDouble.empty(), 1),
+          settings(filter, CLAMP, false, false, OptionalDouble.empty(), 1))) {
+        var one = MipGenerator.generate(src, policy, arena);
+        for (int workers : new int[] {2, 8}) {
+          var parallelPolicy = settings(filter, policy.edgeMode(), policy.alphaWeighted(),
+              policy.normalMap(), policy.alphaCoverageThreshold(), workers);
+          var parallel = MipGenerator.generate(src, parallelPolicy, arena);
+          for (int i = 0; i < one.levels().size(); i++) {
+            assertEquals(-1, one.levels().get(i).pixels().mismatch(parallel.levels().get(i).pixels()));
+          }
+        }
+      }
     }
   }
 }

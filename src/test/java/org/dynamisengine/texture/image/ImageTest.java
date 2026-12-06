@@ -64,7 +64,7 @@ class ImageTest {
       assertEquals(channels * bytes, format.bytesPerPixel());
       assertEquals(bytes, format.bytesPerChannel());
       assertEquals(channels == 4, format.hasAlpha());
-      assertEquals(bytes == 4, format.isFloat());
+      assertEquals(format == PixelFormat.RGBA32_SFLOAT, format.isFloat());
       int stride = channels * bytes + 1;
       var data = Arena.ofAuto().allocate(stride * 2);
       for (int c = 0; c < channels; c++) {
@@ -72,7 +72,11 @@ class ImageTest {
         switch (bytes) {
           case 1 -> data.set(ValueLayout.JAVA_BYTE, offset, (byte) (51 * (c + 1)));
           case 2 -> data.set(shortLE, offset, (short) (13107 * (c + 1)));
-          default -> data.set(floatLE, offset, (c + 1) / 5f);
+          default -> {
+            if (format.isFloat()) data.set(floatLE, offset, (c + 1) / 5f);
+            else data.set(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN), offset,
+                (int) Math.round((c + 1) / 5.0 * (1 << 24)));
+          }
         }
       }
       for (var space : ColorSpace.values()) {

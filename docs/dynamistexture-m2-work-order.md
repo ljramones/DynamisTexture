@@ -281,33 +281,40 @@ SNORM.
 - **Floating point is allowed only in setup,** computed once on the CPU with `StrictMath`: filter
   weights, conversion tables and thresholds. Its results are integer tables, which a device receives as
   data.
-- **Widths:** state each intermediate's range and integer width, with the proof. Prefer 32 bits. Use 64
-  bits only where the proof requires it, and list each place; the DynamisGPU session must confirm 64-bit
+- **Widths:** state each intermediate's range and integer width, with the proof. Stored values are 32-bit.
+  Accumulators, products and divisions are 64-bit (CR26). The DynamisGPU session must confirm 64-bit
   integer support on its three lanes.
-- **Defaults** (deviate only for a measured reason, and say so):
-  - **Working values:** linear light as unsigned 16-bit fixed point (0–65535 for 0–1), alpha included.
-    Each level is stored as `RGBA16_UNORM`, `LINEAR`.
+- **Defaults** (CR26 replaced the original 16-bit design; deviate only for a measured reason, and say so):
+  - **Working values:** linear light as fixed point with 24 fractional bits (2²⁴ = 1.0), in signed 32-bit
+    containers, alpha included.
+    - Every level is stored this way: 16 bytes per texel, the same as M1's float levels.
+    - Add a working pixel format for it.
   - **Input conversion:**
-    - 8-bit sRGB through a 256-entry table, round(65535 · EOTF(c / 255)); 16-bit sRGB through a
+    - 8-bit sRGB through a 256-entry table, round(2²⁴ · EOTF(c / 255)); 16-bit sRGB through a
       65,536-entry table;
-    - linear 8-bit as v · 257, and linear 16-bit unchanged;
-    - `RGBA32_SFLOAT` input clamped and rounded to 16 bits.
+    - linear inputs scaled exactly and rounded, v · 2²⁴ / (2ⁿ − 1);
+    - `RGBA32_SFLOAT` clamped and rounded.
   - **Weights:** M1's `BOX` and `KAISER` weights, computed as today, then quantized for each output
-    texel to signed integers that sum to exactly 2¹⁴. Round each weight to nearest, then give the
+    texel to signed integers that sum to exactly 2²⁴. Round each weight to nearest, then give the
     remainder to the taps with the largest rounding remainders, with ties going to the lower index.
-  - **Filtering:** horizontal, then vertical. Accumulate Σ wᵢ·vᵢ and round with a bias of 2¹³ and an
-    arithmetic right shift by 14. Don't clamp between the passes; clamp to [0, 65535] after the vertical
-    pass, because `KAISER` rings.
+  - **Filtering:** horizontal, then vertical. Accumulate Σ wᵢ·vᵢ in 64 bits and round with a bias of 2²³
+    and an arithmetic right shift by 24. Don't clamp between the passes; clamp to [0, 2²⁴] after the
+    vertical pass, because `KAISER` rings.
   - **M1's semantics, in integers:**
-    - alpha weighting filters the premultiplied colour alongside alpha, then divides with rounding,
-      falling back to the unweighted colour where the filtered alpha is 0;
-    - coverage uses a 24-step bisection over an integer scale, with integer counting;
-    - normals use signed fixed point, an integer square root and rounded division, with (0, 0, 1) below
-      a stated length.
+    - **Alpha weighting:**
+      - Premultiply each source texel, P = round(C × A / 2²⁴), keeping 24 fractional bits.
+      - Filter P like any other channel.
+      - After the vertical pass, the colour is round(P × 2²⁴ / A) in 64 bits, with M1's rule for a
+        nonzero divisor, then clamped.
+      - Use the unweighted colour where the filtered alpha is 0.
+      - This one path replaces CR24's and CR25's special cases.
+    - **Coverage:** a 24-step bisection over an integer scale, with integer counting.
+    - **Normals:** signed fixed point, an integer square root and rounded division, with (0, 0, 1)
+      below a stated length.
   - **Quantization:**
-    - UNORM8 is floor((255 · v + 32767) / 65535);
-    - sRGB8 uses a 255-entry threshold table computed from M1's encoding formula: the code is the number
-      of thresholds at or below v;
+    - UNORM8 is floor((255 · v + 2²³) / 2²⁴);
+    - sRGB8 uses a 255-entry threshold table at 24 bits, computed from M1's encoding formula: the code is
+      the number of thresholds at or below v;
     - SNORM follows the SNORM rule, in integers.
 
 **MA2. The plan** (`org.dynamisengine.texture.mip`)
@@ -322,18 +329,35 @@ SNORM.
   reference contract.
 
 **MA3. Implementation.**
-- `MipGenerator` returns `RGBA16_UNORM` levels. Update `Quantize`, the cooker, `MipChain` and every
-  caller to match.
+- `MipGenerator` returns levels in the 24-bit working format. Update `Quantize`, the cooker, `MipChain`
+  and every caller to match.
 - Set `COOK_VERSION = 2`, and re-record the existing goldens.
 
 **MA4. Quality against M1.**
 - Keep 0.1.0's double-precision generator in test scope as an oracle, copied from `v0.1.0`.
 - Run it on the committed crops, generated edge cases (odd sizes, 1×N and N×1) and the corpus, for every
   filter, edge mode and usage.
-- Every quantized 8-bit value is within 1 of the oracle's.
-- Under coverage preservation, each level's coverage matches the oracle's to within one texel. Report
-  the largest alpha difference.
-- Report, for each combination, the share of values that differ.
+- **How to run it:** run the whole matrix (every crop, generated case, corpus image, filter, edge mode
+  and usage) to the end. Collect every out-of-bound value with its diagnostics (CR27).
+- **The gate is per level (CR28).** For each level, feed the oracle's previous level, rounded to the
+  24-bit working format, through the candidate's arithmetic. Every resulting 8-bit code is within 1 of
+  the oracle's, except values the two exceptions below cover at that level.
+  - This tests what the specification defines: each step's arithmetic.
+  - Exempt values carry legitimate differences into later levels, so end-to-end comparisons can't be
+    held to ±1.
+  - **Exceptions**, for the only two divisions by data:
+    - colour from alpha weighting, where the filtered alpha, before coverage scaling, is below 1/510 or
+      κ_α > 16;
+    - normal components, where the filtered length is below 1/510 or κ_n > 16.
+
+    κ = Σ |wᵢⱼ| xᵢⱼ / |Σ wᵢⱼ xᵢⱼ| over the texel's 2D footprint, with M1's real-valued weights.
+- **Coverage is judged against its target (CR28).** At each level, coverage is within one texel of the
+  target, or at least as close to it as 0.1.0's. Under coverage preservation, alpha answers to this
+  rule instead of ±1.
+- **End to end,** report each combination's share of changed codes, codes differing by more than 1,
+  exempt counts and largest differences, with no bound.
+- **Violations of the per-level gate are implementation defects:** fix them within the phase and keep
+  going. The specification is settled.
 
 **MA5. Device readiness.**
 - **Checked widths:** a test mode checks every intermediate against its stated width, on the corpus and
@@ -423,6 +447,6 @@ As M1's Phase 6, with these changes:
 | 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | `b1b68ee` | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
 | 2 | T2, E1, E2, G2 | [#12](https://github.com/ljramones/DynamisTexture/pull/12) | `058fba1` | G2 passed all 16 UNORM inputs. BC5 UNORM had lower mean angular error on both normals. [Evidence](benchmarks/bc45-g2-2026-12-06.md) |
 | 3 | E3, E4, G1, G3 | [#13](https://github.com/ljramones/DynamisTexture/pull/13) | `18a3bfc` | G1 and G3 passed on all 12 gated inputs. [Quality and histograms](benchmarks/bc123-2026-12-06.md) |
-| 4 | MA1–MA6 | | | |
+| 4 | MA1–MA6 | [#14](https://github.com/ljramones/DynamisTexture/pull/14) | | CR28 passed all 4,536 levels and 1,134 coverage checks. MA5 passed at 1, 2 and 8 workers. MA6 measured 12 images at 1 and 16 workers. [Quality, device checks and CPU timings](benchmarks/mip-cr28-2026-12-06.md) |
 | 5 | C1–C5, T3, G4, G5 | | | |
 | 6 | Release 0.2.0 | | | |
