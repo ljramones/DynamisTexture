@@ -22,6 +22,20 @@ public final class MipGenerator {
 
   private MipGenerator() {}
 
+  /** Builds the integer tables for CPU or GPU-2 execution.
+   *
+   * @param width source width
+   * @param height source height
+   * @param format source pixel format
+   * @param space source colour space
+   * @param settings filter and material policy
+   * @return immutable plan in descending level order
+   */
+  public static MipPlan plan(int width, int height, PixelFormat format, ColorSpace space,
+      MipSettings settings) {
+    return MipPlan.build(width, height, format, space, settings);
+  }
+
   /** Builds levels with automatic storage lifetime.
    *
    * @param image source image
