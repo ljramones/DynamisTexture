@@ -642,4 +642,4 @@ CR16 fixes what the cook goldens measure before version 1 of the cooked bytes sh
 | 3 | K1–K3 | [#5](https://github.com/ljramones/DynamisTexture/pull/5) | `a1c3981` | KTX2 reader, writer and required KTX-Software 4.4.2 verification. |
 | 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | `12c3750` | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
 | 5 | C1–C5, T2, CR7–CR15 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | `8dbc836` | Amended T-G1 passed at 0.180272 dB mean gap and 0.408150 dB worst (fern). T-G2 passed at 7.41×. [Native comparison](benchmarks/bc7-2026-12-06.md) · [First RGB-only stop](benchmarks/bc7-2026-12-05.md) · [Merge CI passed](https://github.com/ljramones/DynamisTexture/actions/runs/47675619903). |
-| 6 | R1–R4 | | | |
+| 6 | CR17, CR16, R1–R4 | [#9](https://github.com/ljramones/DynamisTexture/pull/9) | [Merge record](https://github.com/ljramones/DynamisTexture/pull/9) | Cook version 1 hashes preserved. Two clean builds produced identical Maven bundles. Module-path consumer passed Khronos validation. [0.1.0 notes](releases/0.1.0.md). |
