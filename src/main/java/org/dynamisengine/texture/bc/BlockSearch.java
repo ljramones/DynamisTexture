@@ -15,7 +15,7 @@ final class BlockSearch implements BlockDriver.Worker {
   private final double[][] ranks = new double[4][64];
   private final int[] shortlist;
   private final int[][] sums = new int[64][4];
-  private final BlockQuality quality;
+  private final int iterations;
   private int valid;
   private boolean binary;
   private boolean opaque;
@@ -24,8 +24,16 @@ final class BlockSearch implements BlockDriver.Worker {
   private final boolean unusedAlpha;
 
   BlockSearch(BlockSettings settings) {
-    quality = settings.quality();
-    shortlist = new int[quality.partitions];
+    shortlist = new int[switch (settings.quality()) {
+      case FAST -> 1;
+      case BALANCED -> 3;
+      case BEST -> 64;
+    }];
+    iterations = switch (settings.quality()) {
+      case FAST -> 1;
+      case BALANCED -> 2;
+      case BEST -> 4;
+    };
     unusedAlpha = settings.alphaPolicy() == AlphaPolicy.NONE;
     plane = new PlaneFit(unusedAlpha);
   }
@@ -167,8 +175,8 @@ final class BlockSearch implements BlockDriver.Worker {
       while (at > 0 && ranks[n][id] > ranks[n][shortlist[at - 1]]) {
         at--;
       }
-      if (at < quality.partitions) {
-        size = Math.min(quality.partitions, size + 1);
+      if (at < shortlist.length) {
+        size = Math.min(shortlist.length, size + 1);
         System.arraycopy(shortlist, at, shortlist, at + 1, size - at - 1);
         shortlist[at] = id;
       }
@@ -204,7 +212,7 @@ final class BlockSearch implements BlockDriver.Worker {
   private int fitPlane(int mode, int subset, int mask, int rotation, int stream, int first,
       int dimensions, int precision) {
     plane.load(rgba, mask, rotation, first, dimensions, mode, binary);
-    int error = plane.fit(mode, precision, quality.iterations);
+    int error = plane.fit(mode, precision, iterations);
     if (error == Integer.MAX_VALUE) {
       return error;
     }
