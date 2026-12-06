@@ -67,8 +67,8 @@ public final class Images {
     }
     double value = switch (image.format()) {
       case RGBA32_SFLOAT -> pixels.get(F32, offset);
-      case RGBA32_Q24 -> pixels.get(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN),
-          offset) * 0x1.0p-24;
+      case RGBA32_Q24 -> pixels.get(
+          ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN), offset) * 0x1.0p-24;
       default -> Short.toUnsignedInt(pixels.get(U16, offset)) / 65535.0;
     };
     return (float) (srgb ? Transfer.srgbToLinear(value) : value);

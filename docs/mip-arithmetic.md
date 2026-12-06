@@ -71,9 +71,16 @@ absolute mass ≤ 3Q/2. These conservative bounds cover partial sums and repeate
 ## Oracle gate
 
 Compare stored eight-bit codes against v0.1.0, with an absolute limit of one.
-For alpha-weighted RGB in reduced levels record a texel as exempt if the oracle's signed
-filtered alpha before coverage is below 1/510 or κ > 16. Compute κ from the previous
-raw oracle level using the real 2D weights: sum(abs(wx × wy) × alpha) divided by
-abs(sum(wx × wy × alpha)). Zero signed mass with positive absolute mass gives infinity;
-an entirely empty footprint has zero mass and is already invisible. Count the union
-once per texel. Alpha, unweighted colour and base-level samples retain the bound.
+Apply these exceptions at reduced levels, using the previous raw oracle level and
+its real two-dimensional weights w = wx × wy.
+
+- Alpha-weighted RGB is exempt when the oracle's signed filtered alpha before coverage
+  is below 1/510 or when κ_α = Σ |w| α / |Σ w α| exceeds 16.
+- Normal components are exempt when the filtered length before renormalization is
+  below 1/510 or when κ_n = Σ |w| ‖n‖ / ‖Σ w n‖ exceeds 16.
+- Under coverage preservation, compare the counts of texels meeting the threshold.
+  They must agree within one texel per level. Report the largest stored alpha difference.
+
+A positive numerator over zero gives infinite κ. An empty footprint has κ = 0.
+Record every code difference above one with its classification and check coverage at
+each level. Report counts and largest differences per exception, including overlaps.

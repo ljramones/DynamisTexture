@@ -290,9 +290,13 @@ class MipGeneratorTest {
     Image src = floats(37, 64, (x, y, c) -> ((x*47+y*23+c*29)%121)/120.);
     try (var arena = Arena.ofConfined()) {
       var one = MipGenerator.generate(src, settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 1), arena);
-      var eight = MipGenerator.generate(src, settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 8), arena);
-      for (int i = 0; i<one.levels().size();i++)
-        assertEquals(-1, one.levels().get(i).pixels().mismatch(eight.levels().get(i).pixels()));
+      for (int workers : new int[] {2, 8}) {
+        var parallel = MipGenerator.generate(src,
+            settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), workers), arena);
+        for (int i = 0; i < one.levels().size(); i++) {
+          assertEquals(-1, one.levels().get(i).pixels().mismatch(parallel.levels().get(i).pixels()));
+        }
+      }
     }
   }
 }

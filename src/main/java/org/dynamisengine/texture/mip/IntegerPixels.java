@@ -72,6 +72,7 @@ final class IntegerPixels {
       return MipPlan.FROM_16[lo];
     }
     int span = MipPlan.FROM_16[lo + 1] - MipPlan.FROM_16[lo];
+    assert span >= 0 && (long) span * fraction <= (long) UNIT * UNIT;
     return MipPlan.FROM_16[lo] + (int) (((long) span * fraction + UNIT / 2) >> 24);
   }
 
@@ -118,6 +119,8 @@ final class IntegerPixels {
   }
 
   private static long sqrt(long n) {
+    long original = n;
+    assert n > 0;
     long root = 0;
     long bit = Long.highestOneBit(n);
     if ((Long.numberOfTrailingZeros(bit) & 1) != 0) {
@@ -132,6 +135,7 @@ final class IntegerPixels {
       }
       bit >>= 2;
     }
+    assert root > 0 && root <= original / root && root + 1 > original / (root + 1);
     return root;
   }
 

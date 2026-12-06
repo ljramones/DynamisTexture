@@ -46,7 +46,7 @@ public final class MipGenerator {
   }
 
   /** Oracle observations before output clamping or coverage correction. */
-  public record Footprint(double[] alpha, double[] kappa) {}
+  public record Footprint(double[] alpha, double[] kappa, double[] length, double[] normalKappa) {}
 
   /** Captures signed vertical alpha and the conditioning of the real 2D footprint. */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator,
@@ -75,7 +75,8 @@ public final class MipGenerator {
         int dh = Math.max(1, h / 2);
         var raw = shared.allocate((long) dw * dh * 16, 4);
         int count = Math.multiplyExact(dw, dh);
-        var sums = filteredAlpha == null ? null : new Footprint(new double[count], new double[count]);
+        var sums = filteredAlpha == null ? null : new Footprint(new double[count], new double[count],
+            settings.normalMap() ? new double[count] : null, settings.normalMap() ? new double[count] : null);
         if (filteredAlpha != null) {
           filteredAlpha.add(sums);
         }
@@ -132,11 +133,15 @@ public final class MipGenerator {
       var horizontal = scratch.allocate((long) dw * sh * channels * 4, 4);
       var mass = observation != null && weighted
           ? scratch.allocate((long) dw * sh * 16, 8) : null;
+      var normals = observation != null && settings.normalMap()
+          ? scratch.allocate((long) dw * sh * 32, 8) : null;
       rows(sh, pool, y -> {
         double[] sum = new double[channels];
+        double[] vector = new double[4];
         for (int x = 0; x < dw; x++) {
           Arrays.fill(sum, 0);
           double absolute = 0;
+          Arrays.fill(vector, 0);
           AxisWeights taps = xs[x];
           for (int j = 0; j < taps.indices().length; j++) {
             long at = ((long) y * sw + taps.indices()[j]) * 16;
@@ -144,6 +149,15 @@ public final class MipGenerator {
             double alpha = source.get(FLOAT, at + 12);
             sum[3] += weight * alpha;
             if (mass != null) absolute += Math.abs(weight) * alpha;
+            if (normals != null) {
+              double x0 = 2.0 * source.get(FLOAT, at) - 1;
+              double y0 = 2.0 * source.get(FLOAT, at + 4) - 1;
+              double z0 = 2.0 * source.get(FLOAT, at + 8) - 1;
+              vector[0] += weight * x0;
+              vector[1] += weight * y0;
+              vector[2] += weight * z0;
+              vector[3] += Math.abs(weight) * norm(x0, y0, z0);
+            }
             for (int c = 0; c < 3; c++) {
               double colour = source.get(FLOAT, at + 4 * c);
               sum[c] += weight * colour;
@@ -151,6 +165,10 @@ public final class MipGenerator {
                 sum[4 + c] += weight * (colour * alpha);
               }
             }
+          }
+          if (normals != null) {
+            long index = ((long) y * dw + x) * 4;
+            for (int c = 0; c < 4; c++) normals.setAtIndex(ValueLayout.JAVA_DOUBLE, index + c, vector[c]);
           }
           if (mass != null) {
             long at = ((long) y * dw + x) * 16;
@@ -165,11 +183,20 @@ public final class MipGenerator {
       });
       rows(dh, pool, y -> {
         double[] sum = new double[channels];
+        double[] vector = new double[4];
         AxisWeights taps = ys[y];
         for (int x = 0; x < dw; x++) {
           Arrays.fill(sum, 0);
           double signed = 0, absolute = 0;
+          Arrays.fill(vector, 0);
           for (int j = 0; j < taps.indices().length; j++) {
+            if (normals != null) {
+              long index = ((long) taps.indices()[j] * dw + x) * 4;
+              for (int c = 0; c < 4; c++) {
+                double w = c == 3 ? Math.abs(taps.weights()[j]) : taps.weights()[j];
+                vector[c] += w * normals.getAtIndex(ValueLayout.JAVA_DOUBLE, index + c);
+              }
+            }
             if (mass != null) {
               long at = ((long) taps.indices()[j] * dw + x) * 16;
               signed += taps.weights()[j] * mass.get(ValueLayout.JAVA_DOUBLE, at);
@@ -191,11 +218,21 @@ public final class MipGenerator {
             dest.set(FLOAT, at + 4 * c, (float) (ldr ? Math.clamp(v, 0, 1) : v));
           }
           if (settings.normalMap()) {
+            if (normals != null) {
+              int pixel = y * dw + x;
+              observation.length()[pixel] = norm(2.0 * dest.get(FLOAT, at) - 1,
+                  2.0 * dest.get(FLOAT, at + 4) - 1, 2.0 * dest.get(FLOAT, at + 8) - 1);
+              observation.normalKappa()[pixel] = vector[3] == 0 ? 0 : vector[3] / norm(vector[0], vector[1], vector[2]);
+            }
             normalize(dest, at);
           }
         }
       });
     }
+  }
+
+  private static double norm(double x, double y, double z) {
+    return StrictMath.sqrt(x*x + y*y + z*z);
   }
 
   private static void rows(int count, ForkJoinPool pool, IntConsumer row) {

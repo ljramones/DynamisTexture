@@ -25,7 +25,9 @@ final class IntegerCoverage {
 
   private static int scaled(int alpha, int scale) {
     assert alpha >= 0 && alpha <= IntegerPixels.UNIT && scale >= 0 && scale <= 4 * ONE;
-    return (int) Math.min(IntegerPixels.UNIT, ((long) alpha * scale + ONE / 2) >> MipPlan.COVERAGE_BITS);
+    long product = (long) alpha * scale;
+    assert product >= 0 && product <= (long) IntegerPixels.UNIT * (4 * ONE);
+    return (int) Math.min(IntegerPixels.UNIT, (product + ONE / 2) >> MipPlan.COVERAGE_BITS);
   }
 
   static void preserve(MemorySegment pixels, int threshold, long baseHits, long baseSize) {

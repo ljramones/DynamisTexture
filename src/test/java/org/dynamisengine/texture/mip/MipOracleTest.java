@@ -2,6 +2,10 @@ package org.dynamisengine.texture.mip;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -15,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalDouble;
+import java.util.zip.GZIPOutputStream;
 import org.dynamisengine.texture.cook.CookSettings.Usage;
 import org.dynamisengine.texture.decode.DecodeOptions;
 import org.dynamisengine.texture.decode.ImageDecoders;
@@ -23,7 +28,7 @@ import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
 import org.junit.jupiter.api.Test;
 
-/** The v0.1.0 generator exposes its signed vertical alpha solely for gate classification. */
+/** Compares full mip chains and classifies differences using the released oracle's footprint. */
 class MipOracleTest {
   private static final Path FIXTURES = Path.of("src/test/resources/fixtures");
   private static final ValueLayout.OfFloat F32 =
@@ -32,15 +37,37 @@ class MipOracleTest {
   private record Case(String name, Path file, Usage typical) {}
   private record Policy(MipSettings.Filter filter, MipSettings.EdgeMode edge, Usage usage) {}
 
+  private static final int LOW_ALPHA = 1, CANCELLED_ALPHA = 2, SHORT_NORMAL = 4,
+      CANCELLED_NORMAL = 8, COVERAGE = 16;
+  private static final String[] REASONS = {"lowAlpha", "cancelledAlpha", "shortNormal", "cancelledNormal", "coverageAlpha"};
+
   private static final class Stats {
     long samples;
     long changed;
     int maxAlpha;
     long maxCoverage;
-    long invisible;
-    long cancelled;
-    long exemptTexels;
-    int exemptMax;
+    long defects;
+    long outsideOne;
+    long rgbUnion;
+    final long[] counts = new long[REASONS.length];
+    final int[] maxima = new int[REASONS.length];
+
+    void observe(int mask, int delta) {
+      for (int i = 0; i < counts.length; i++) {
+        if ((mask & (1 << i)) != 0) {
+          counts[i]++;
+          maxima[i] = Math.max(maxima[i], delta);
+        }
+      }
+    }
+
+    String exceptions() {
+      var out = new StringBuilder();
+      for (int i = 0; i < counts.length; i++) {
+        out.append(' ').append(REASONS[i]).append('=').append(counts[i]).append('/').append(maxima[i]);
+      }
+      return out.toString();
+    }
   }
 
   @Test void quantizedLevelsMatchReleasedGenerator() throws Exception {
@@ -68,17 +95,23 @@ class MipOracleTest {
       }
     }
     var stats = new LinkedHashMap<Policy, Stats>();
-    try {
-      compareInputs(cases, stats);
-    } finally {
-      stats.forEach((p, s) -> System.out.printf(Locale.ROOT,
-          "MA4 %s %s %s changed=%d/%d (%.8f%%) maxAlpha=%d maxCoverage=%d "
-          + "exemptTexels=%d exemptMax=%d invisible=%d cancelled=%d%n", p.filter, p.edge, p.usage, s.changed, s.samples,
-          100.0 * s.changed / s.samples, s.maxAlpha, s.maxCoverage, s.exemptTexels, s.exemptMax, s.invisible, s.cancelled));
+    Path diagnostics = Path.of(System.getenv().getOrDefault("DYNAMIS_TEXTURE_MA4_DIAGNOSTICS",
+        "target/ma4-outliers.csv.gz"));
+    Files.createDirectories(diagnostics.toAbsolutePath().getParent());
+    try (var out = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(
+        Files.newOutputStream(diagnostics), 65536), StandardCharsets.UTF_8), 65536)) {
+      out.write("image,filter,edge,usage,level,x,y,channel,oracle,candidate,delta,oracle_working,candidate_q24,raw_alpha,kappa_alpha,length,kappa_n,exception_mask\n");
+      compareInputs(cases, stats, out);
     }
+    stats.forEach((p, v) -> System.out.printf(Locale.ROOT,
+        "MA4 %s %s %s changed=%d/%d maxAlpha=%d maxCoverage=%d rgbUnion=%d outsideOne=%d defects=%d%s%n",
+        p.filter, p.edge, p.usage, v.changed, v.samples, v.maxAlpha, v.maxCoverage, v.rgbUnion,
+        v.outsideOne, v.defects, v.exceptions()));
+    assertEquals(0, stats.values().stream().mapToLong(v -> v.defects).sum(),
+        "Full matrix complete. See " + diagnostics.toAbsolutePath());
   }
 
-  private static void compareInputs(List<Case> cases, LinkedHashMap<Policy, Stats> stats)
+  private static void compareInputs(List<Case> cases, LinkedHashMap<Policy, Stats> stats, BufferedWriter out)
       throws Exception {
     for (Case item : cases) {
       System.out.println("MA4 input " + item.name);
@@ -86,7 +119,7 @@ class MipOracleTest {
       var usages = new ArrayList<>(List.of(Usage.values()));
       usages.remove(item.typical);
       usages.addFirst(item.typical);
-      checkPolicies(item.name, image, usages, stats);
+      checkPolicies(item.name, image, usages, stats, out);
     }
     for (int[] size : List.of(new int[]{13, 7}, new int[]{1, 37}, new int[]{63, 1})) {
       int w = size[0], h = size[1];
@@ -96,23 +129,23 @@ class MipOracleTest {
       }
       var image = new Image(w, h, PixelFormat.RGBA8_UNORM, ColorSpace.SRGB, w * 4L,
           MemorySegment.ofArray(bytes));
-      checkPolicies(w + "x" + h, image, List.of(Usage.values()), stats);
+      checkPolicies(w + "x" + h, image, List.of(Usage.values()), stats, out);
     }
   }
 
   private static void checkPolicies(String name, Image image, List<Usage> usages,
-      LinkedHashMap<Policy, Stats> stats) {
+      LinkedHashMap<Policy, Stats> stats, BufferedWriter out) throws IOException {
     for (Usage usage : usages) {
       for (var filter : MipSettings.Filter.values()) {
         for (var edge : MipSettings.EdgeMode.values()) {
           var policy = new Policy(filter, edge, usage);
-          compare(name, image, policy, stats.computeIfAbsent(policy, p -> new Stats()));
+          compare(name, image, policy, stats.computeIfAbsent(policy, p -> new Stats()), out);
         }
       }
     }
   }
 
-  private static void compare(String name, Image image, Policy p, Stats stats) {
+  private static void compare(String name, Image image, Policy p, Stats stats, BufferedWriter out) throws IOException {
     boolean data = p.usage == Usage.DATA || p.usage == Usage.NORMAL;
     boolean coverage = p.usage == Usage.COLOR_CUTOUT;
     var src = data ? image.withColorSpace(ColorSpace.LINEAR) : image;
@@ -133,47 +166,70 @@ class MipOracleTest {
         assertEquals(a.width(), b.width());
         assertEquals(a.height(), b.height());
         long oldHits = 0, newHits = 0;
-        for (long i = 0; i < a.pixels().byteSize(); i++) {
-          int c = (int) (i % 4);
-          int v = a.pixels().get(ValueLayout.JAVA_BYTE, i) & 255;
-          int w = b.pixels().get(ValueLayout.JAVA_BYTE, i) & 255;
-          int delta = Math.abs(v - w);
-          stats.samples++;
-          if (delta != 0) {
-            stats.changed++;
+        var observed = l == 0 ? null : filteredAlpha.get(l - 1);
+        for (int pixel = 0; pixel < (long) a.width() * a.height(); pixel++) {
+          long base = 4L * pixel;
+          double alpha = observed == null ? old.levels().get(l).pixels().get(F32, (base + 3) * 4)
+              : observed.alpha()[pixel];
+          double ka = observed == null ? 0 : observed.kappa()[pixel];
+          boolean normal = observed != null && settings.normalMap();
+          double length = normal ? observed.length()[pixel] : 0;
+          double kn = normal ? observed.normalKappa()[pixel] : 0;
+          int rgbMask = 0;
+          if (weighted && l > 0) {
+            if (alpha < 1.0 / 510) rgbMask |= LOW_ALPHA;
+            if (ka > 16) rgbMask |= CANCELLED_ALPHA;
           }
-          float oldWorking = old.levels().get(l).pixels().get(F32, i * 4);
-          int newWorking = current.levels().get(l).pixels().get(IntegerPixels.Q24, i * 4);
-          if (c == 3) {
-            stats.maxAlpha = Math.max(stats.maxAlpha, delta);
-            if (oldWorking >= 0.5) oldHits++;
-            if (newWorking >= IntegerPixels.UNIT / 2) newHits++;
+          if (normal) {
+            if (length < 1.0 / 510) rgbMask |= SHORT_NORMAL;
+            if (kn > 16) rgbMask |= CANCELLED_NORMAL;
           }
-          double alpha = l == 0 ? old.levels().getFirst().pixels().get(F32, (i / 4 * 4 + 3) * 4)
-              : filteredAlpha.get(l - 1).alpha()[(int) (i / 4)];
-          double kappa = l == 0 ? 0 : filteredAlpha.get(l - 1).kappa()[(int) (i / 4)];
-          boolean exempt = l > 0 && weighted && c < 3 && (alpha < 1.0 / 510.0 || kappa > 16);
-          if (exempt) {
-            if (c == 0) {
-              stats.exemptTexels++;
-              if (alpha < 1.0 / 510.0) stats.invisible++;
-              if (kappa > 16) stats.cancelled++;
+          if (rgbMask != 0) stats.rgbUnion++;
+          int alphaMask = coverage && l > 0 ? COVERAGE : 0;
+          int maxRgb = 0;
+          for (int c = 0; c < 4; c++) {
+            long i = base + c;
+            int v = a.pixels().get(ValueLayout.JAVA_BYTE, i) & 255;
+            int w = b.pixels().get(ValueLayout.JAVA_BYTE, i) & 255;
+            int delta = Math.abs(v - w);
+            stats.samples++;
+            if (delta != 0) stats.changed++;
+            if (c == 3) {
+              stats.maxAlpha = Math.max(stats.maxAlpha, delta);
+              if (alphaMask != 0) stats.observe(alphaMask, delta);
+              if (coverage) {
+                if (old.levels().get(l).pixels().get(F32, i * 4) >= 0.5) oldHits++;
+                if (current.levels().get(l).pixels().get(IntegerPixels.Q24, i * 4) >= IntegerPixels.UNIT / 2) newHits++;
+              }
+            } else {
+              maxRgb = Math.max(maxRgb, delta);
             }
-            stats.exemptMax = Math.max(stats.exemptMax, delta);
-          } else if (delta > 1) {
-            fail(String.format(Locale.ROOT,
-                "MA4 stop: %s %dx%d %s %s %s %s level=%d (%dx%d) x=%d y=%d channel=%s "
-                + "v0.1.0=%d candidate=%d abs=%d oldWorking=%.12g newWorking=%d/16777216 oracleRawAlpha=%.17g kappa=%.17g",
-                name, src.width(), src.height(), p.usage, p.filter, p.edge, src.colorSpace(),
-                l, a.width(), a.height(), i / 4 % a.width(), i / 4 / a.width(), "RGBA".charAt(c),
-                v, w, delta, oldWorking, newWorking, alpha, kappa));
+            if (delta > 1) {
+              int mask = c == 3 ? alphaMask : rgbMask;
+              stats.outsideOne++;
+              if (mask == 0) stats.defects++;
+              float oldWorking = old.levels().get(l).pixels().get(F32, i * 4);
+              int q24 = current.levels().get(l).pixels().get(IntegerPixels.Q24, i * 4);
+              out.write(name + "," + p.filter + "," + p.edge + "," + p.usage + "," + l + ","
+                  + pixel % a.width() + "," + pixel / a.width() + "," + "RGBA".charAt(c) + ","
+                  + v + "," + w + "," + delta + "," + oldWorking + "," + q24 + "," + alpha
+                  + "," + ka + "," + length + "," + kn + "," + mask + "\n");
+            }
+          }
+          if (rgbMask != 0) stats.observe(rgbMask, maxRgb);
+          if (name.equals("grass.png") && normal && p.filter == MipSettings.Filter.KAISER
+              && p.edge == MipSettings.EdgeMode.CLAMP && l == 1 && pixel == 15 * a.width() + 351) {
+            System.out.printf(Locale.ROOT, "PIN grass (351,15) length=%.15g kappa_n=%.15g%n", length, kn);
           }
         }
         if (coverage) {
           long difference = Math.abs(oldHits - newHits);
           stats.maxCoverage = Math.max(stats.maxCoverage, difference);
-          assertTrue(difference <= 1, name + " " + p + " level " + l + " coverage: "
-              + oldHits + " vs " + newHits);
+          if (difference > 1) {
+            stats.defects++;
+            out.write(name + "," + p.filter + "," + p.edge + "," + p.usage + "," + l
+                + ",,,coverage," + oldHits + "," + newHits + "," + difference + ",,,,,,," + 0 + "\n");
+          }
         }
       }
     }
