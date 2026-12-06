@@ -38,3 +38,29 @@ jobs:
           ktx --version
       - name: Verify
         run: mvn -B -ntp clean verify
+      - name: Rebuild and compare release bundles
+        run: |
+          first="$RUNNER_TEMP/bundle-first"
+          second="$RUNNER_TEMP/bundle-second"
+          java tools/release/PackageRelease.java "$first"
+          mvn -B -ntp -DskipTests clean package
+          java tools/release/PackageRelease.java "$second"
+          cmp "$first/SHA256SUMS" "$second/SHA256SUMS"
+          cmp "$first"/*-maven.zip "$second"/*-maven.zip
+          (cd "$second" && sha256sum --check SHA256SUMS)
+      - name: Compile and run the release consumer on the module path
+        run: |
+          repo=$(mktemp -d "$RUNNER_TEMP/consumer-maven.XXXXXX")
+          classes=$(mktemp -d "$RUNNER_TEMP/consumer-classes.XXXXXX")
+          archive=( "$RUNNER_TEMP/bundle-second/"*-maven.zip )
+          stem=$(basename "${archive[0]}" -maven.zip)
+          version=${stem#dynamis-texture-}
+          unzip -q "${archive[0]}" -d "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/$stem/install.sh"
+          sh "$RUNNER_TEMP/dynamis-parent-1.0.1/install.sh" "-Dmaven.repo.local=$repo"
+          sh "$RUNNER_TEMP/$stem/install.sh" "-Dmaven.repo.local=$repo"
+          jar="$repo/org/dynamisengine/dynamis-texture/$version/$stem.jar"
+          src=tools/release/consumer-smoke/src
+          javac --release 25 --module-path "$jar" -d "$classes" "$src/module-info.java" "$src/org/dynamisengine/texture/consumer/ConsumerSmoke.java"
+          java --module-path "$classes:$jar" -m org.dynamisengine.texture.consumer/org.dynamisengine.texture.consumer.ConsumerSmoke \
+            src/test/resources/fixtures/mip/plant-leaves.png "$RUNNER_TEMP/consumer.ktx2"

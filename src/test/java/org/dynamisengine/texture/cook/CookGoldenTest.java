@@ -42,10 +42,11 @@ class CookGoldenTest {
       "eb5aefb1723056f7a6aa676e3276fe6803bf13895fec78f045758a171fd73047"
   };
   private static final double[][] V1_PSNR = {
-      {52.938216, 52.476153, 53.236932, 56.192603, 52.213203, 57.161703, Double.POSITIVE_INFINITY},
+      {53.568834, 53.352999, 53.110518, 54.943216, 53.481936, 55.912316, Double.POSITIVE_INFINITY},
       {44.751272, 42.935411, 42.053845, 37.811593, 32.500909, 31.775652, 43.639878, Double.POSITIVE_INFINITY},
-      {52.509444, 56.302557, 58.021910, 59.908714, 66.192603, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
-      {65.803423, 75.223503, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {51.270239, 55.053170, 56.772523, 58.659327, 64.943216, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
+          Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
       {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY}
   };
 
@@ -86,6 +87,7 @@ class CookGoldenTest {
           texture.keyValues().get("KTXwriter"));
       var reference = Quantize.toRgba8(MipGenerator.generate(image, policy, arena), image.colorSpace());
       assertEquals(reference.levels().size(), texture.levels().size());
+      int channels = image.format().hasAlpha() ? 4 : 3;
       double[] scores = new double[texture.levels().size()];
       for (int level = 0; level < scores.length; level++) {
         var ref = reference.levels().get(level);
@@ -93,18 +95,19 @@ class CookGoldenTest {
         var bytes = texture.levels().get(level);
         assertEquals(16L * Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4), bytes.byteSize());
         var decoded = Bc7Decoder.decode(bytes, w, h, image.colorSpace());
-        if (!image.format().hasAlpha()) {
-          for (long at = 3; at < decoded.pixels().byteSize(); at += 4) {
-            assertTrue((decoded.pixels().get(ValueLayout.JAVA_BYTE, at) & 255) >= 254);
+        long squared = 0;
+        for (long pixel = 0; pixel < ref.pixels().byteSize(); pixel += 4) {
+          for (int c = 0; c < channels; c++) {
+            long at = pixel + c;
+            int d = (ref.pixels().get(ValueLayout.JAVA_BYTE, at) & 255)
+                - (decoded.pixels().get(ValueLayout.JAVA_BYTE, at) & 255);
+            squared += d * d;
+          }
+          if (channels == 3) {
+            assertTrue((decoded.pixels().get(ValueLayout.JAVA_BYTE, pixel + 3) & 255) >= 254);
           }
         }
-        long squared = 0;
-        for (long at = 0; at < ref.pixels().byteSize(); at++) {
-          int d = (ref.pixels().get(ValueLayout.JAVA_BYTE, at) & 255)
-              - (decoded.pixels().get(ValueLayout.JAVA_BYTE, at) & 255);
-          squared += d * d;
-        }
-        scores[level] = 10 * StrictMath.log10(65025.0 * 4 * w * h / squared);
+        scores[level] = 10 * StrictMath.log10(65025.0 * channels * w * h / squared);
       }
       System.out.println("GOLDEN " + name + " " + sha + " " + Arrays.toString(scores));
       assertEquals(V1_SHA[golden], sha);

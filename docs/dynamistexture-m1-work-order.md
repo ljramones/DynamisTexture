@@ -2,7 +2,8 @@
 
 Status: Issued 2026-12-05. Amended the same day after the chunk 1 review (Phase 1b) and the
 [chunk 3 review](dynamistexture-m1-chunk3-review.md) (the BC7 alpha policy, the like-for-like T-G1, and
-items CR7–CR13 in Phase 5).
+items CR7–CR13 in Phase 5). Amended 2026-12-06 after the
+[chunk 3 closeout review](dynamistexture-m1-chunk3-closeout-review.md) (CR16 and CR17 open Phase 6).
 
 | | |
 |---|---|
@@ -86,8 +87,8 @@ items CR7–CR13 in Phase 5).
 |---|---|---|
 | 1 | 0, 1 | Phase 1 merged. The reviewer checks the image model, PNG decoder and conventions before later phases copy them. |
 | 2 | 1b, 2, 3 | Phase 3 merged. Phase 1b is the chunk 1 review fixes. |
-| 3 | 4, 5 | Phase 5 merged, with the milestone report and the bc7enc_rdo comparison. Stop sooner if goal T-G1 fails (Phase 5). Phase 5 stopped once at T-G1; it continues with CR7–CR13 from the chunk 3 review. |
-| 4 | 6 | Draft release ready. The owner publishes it, then you verify the public download. |
+| 3 | 4, 5 | Phase 5 merged, with the milestone report and the bc7enc_rdo comparison. Stop sooner if goal T-G1 fails (Phase 5). Phase 5 stopped once at T-G1, resumed with CR7–CR15, and merged at `8dbc836`. [Closeout review](dynamistexture-m1-chunk3-closeout-review.md) |
+| 4 | 6 | Draft release ready. The owner publishes it, then you verify the public download. Phase 6 starts with CR16 and CR17 from the closeout review. |
 
 Report once per chunk, listing every PR merged in it.
 
@@ -592,6 +593,9 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 
 ## Phase 6. Release 0.1.0 (draft)
 
+**First:** CR17, then CR16, from the [chunk 3 closeout review](dynamistexture-m1-chunk3-closeout-review.md).
+CR16 fixes what the cook goldens measure before version 1 of the cooked bytes ships.
+
 **R1. Packager** (`tools/release/PackageRelease.java`)
 - Build `dynamis-texture-<version>-maven.zip`: a Maven repository tree with the jar, pom, sources jar
   and javadoc jar, plus `install.sh`.
@@ -637,5 +641,5 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 | 2 | F1–F8, CR5 | [#4](https://github.com/ljramones/DynamisTexture/pull/4) | `78ff83b` | Linear mip chains, caller allocation, material filtering and quantization. |
 | 3 | K1–K3 | [#5](https://github.com/ljramones/DynamisTexture/pull/5) | `a1c3981` | KTX2 reader, writer and required KTX-Software 4.4.2 verification. |
 | 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | `12c3750` | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
-| 5 | C1–C5, T2, CR7–CR13 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | See PR merge record | Amended T-G1 passed at 0.180272 dB mean gap and 0.408150 dB worst (fern). [Native comparison](benchmarks/bc7-2026-12-06.md) · [First RGB-only stop](benchmarks/bc7-2026-12-05.md). |
-| 6 | R1–R4 | | | |
+| 5 | C1–C5, T2, CR7–CR15 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | `8dbc836` | Amended T-G1 passed at 0.180272 dB mean gap and 0.408150 dB worst (fern). T-G2 passed at 7.41×. [Native comparison](benchmarks/bc7-2026-12-06.md) · [First RGB-only stop](benchmarks/bc7-2026-12-05.md) · [Merge CI passed](https://github.com/ljramones/DynamisTexture/actions/runs/47675619903). |
+| 6 | CR17, CR16, R1–R4 | [#9](https://github.com/ljramones/DynamisTexture/pull/9) | [Merge record](https://github.com/ljramones/DynamisTexture/pull/9) | Cook version 1 hashes preserved. Two clean builds produced identical Maven bundles. Module-path consumer passed Khronos validation. [0.1.0 notes](releases/0.1.0.md). |
