@@ -37,7 +37,25 @@ TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
     CookSettings.defaults(CookSettings.Usage.COLOR_CUTOUT));
 ```
 
-`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The default uses BALANCED BC7 and writes a full mip chain. A source without an alpha channel may decode to alpha 254 or 255. A source with alpha keeps binary-alpha blocks exact. The native M4 Max comparison covers quality, alpha and encode time for all three quality levels. [M1 benchmark report](docs/benchmarks/bc7-2026-12-06.md)
+`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The colour defaults use BALANCED BC7 and write a full mip chain. A source without an alpha channel may decode to alpha 254 or 255. A source with alpha keeps binary-alpha blocks exact. The native M4 Max comparison covers quality, alpha and encode time for all three quality levels. [M1 benchmark report](docs/benchmarks/bc7-2026-12-06.md)
+
+## Material slots in 0.2.0
+
+| Usage | AUTO storage |
+|---|---|
+| COLOR | BC7 with the decoded transfer |
+| COLOR_CUTOUT | BC7 with alpha coverage preservation |
+| NORMAL | BC5 UNORM for linear X and Y |
+| DATA | BC4 UNORM for a one-channel source, otherwise linear BC7 |
+
+```java
+TextureCooker.cookFile(albedo, colourKtx, CookSettings.defaults(CookSettings.Usage.COLOR));
+TextureCooker.cookFile(leaves, maskKtx, CookSettings.defaults(CookSettings.Usage.COLOR_CUTOUT));
+TextureCooker.cookFile(normal, normalKtx, CookSettings.defaults(CookSettings.Usage.NORMAL));
+TextureCooker.cookFile(roughness, scalarKtx, CookSettings.defaults(CookSettings.Usage.DATA));
+```
+
+Choose the `format` and `quality` components in an explicit `CookSettings` for BC1, BC2, BC3, signed scalar or vector data, BC7, or uncompressed RGBA8. [Material-slot and renderer contract](docs/material-slots.md)
 
 ## Planned scope
 

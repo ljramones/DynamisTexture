@@ -16,6 +16,7 @@
 - [M1 chunk 3 closeout and release acceptance checks](dynamistexture-m1-chunk3-closeout-review.md)
 - [M1 chunk 4 review of the 0.1.0 release](dynamistexture-m1-chunk4-review.md)
 - [PNG conformance fixtures, ICC profile, CC0 leaf crop and KTX2 reference](../src/test/resources/fixtures/README.md)
+- [Material slots, AUTO storage and renderer sampling](material-slots.md)
 - [BC1–BC5 block layouts and decoding](bc-formats.md) and [reference tools and conformance counts](../tools/texture-compare/README.md)
 - [BC1–BC5 encoder searches and objectives](bc-encoders.md)
 - [BC7 encoder search and error metric](bc7-encoder.md) and [reference build](../tools/texture-compare/bc7.md)

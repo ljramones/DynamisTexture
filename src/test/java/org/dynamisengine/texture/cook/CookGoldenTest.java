@@ -33,20 +33,34 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class CookGoldenTest {
   private static final Path ROOT = Path.of("src/test/resources/fixtures");
-  private static final List<String> NAMES = List.of("albedo", "cutout", "normal", "roughness", "odd");
+  private static final List<String> NAMES = List.of("albedo", "cutout", "normal", "roughness", "odd", "leaf-bc1", "gradient-bc3");
   private static final String[] V2_SHA = {
       "702f244cbdb932561efb01c9f53b9505d870b412dea005ec547eb9360a757280",
       "5726e0a6e55625b5199a625ee228f746ccb76cb78e0fa765aa46b69c0e808255",
-      "899f4f6a76c6f913dab83b77de7119bd8694c15f8bb07d491936a11ad75aadd7",
-      "33655bc8ce30d6be2bc3c641a073e7338cd89b335ff530767fbd024d40c550b0",
-      "3efcdeb67e8e78278d5237938515c04fabc524f5ff69341806e4b716bfc5820d"
+      "8cff533775f8185b266b2abb35854941ae83a4dd84b8a1a5d43998940fb553ed",
+      "b02d32bbde1c3b8aaf658a0ef39dd41129c83d51105b17d9a78dee880ad57fa9",
+      "3efcdeb67e8e78278d5237938515c04fabc524f5ff69341806e4b716bfc5820d",
+      "3eda3fe367cda0369725e33b69873f9ccbe76c079c6d59b0bf2bcc38d2e0a997",
+      "77aee8d447478a4e8065812162f0f2ef3d396fb0cfb87f9ef7f5912bca34866f"
   };
   private static final double[][] V2_PSNR = {
       {53.568834, 53.352999, 53.110518, 54.943216, 53.481936, 55.912316, Double.POSITIVE_INFINITY},
       {44.751272, 42.935411, 42.055154, 37.811593, 32.498589, 31.912876, 43.639878, Double.POSITIVE_INFINITY},
-      {51.270239, 55.053170, 56.772523, 58.659327, 64.943216, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
-      {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
-      {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY}
+      {55.684137, 61.899119, 63.762223, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {72.376894, 69.548678, 69.770180, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY},
+      {35.715835, 36.416810, 36.890243, 36.890288, 41.414962, 44.885693, 49.891716, Double.POSITIVE_INFINITY},
+      {25.435418, 19.699688, 30.319236, Double.POSITIVE_INFINITY}
+  };
+  // Mean, 99th percentile and maximum angular error in degrees, at each normal mip.
+  private static final double[][] NORMAL_ANGLES = {
+      {0.166561, 0.900290, 2.237707},
+      {0.206026, 0.674018, 0.809377},
+      {0.185018, 0.549286, 0.678998},
+      {0.171098, 0.285280, 0.285280},
+      {0.208235, 0.278018, 0.278018},
+      {0.256064, 0.304140, 0.304140},
+      {0.224881, 0.224881, 0.224881}
   };
 
   @BeforeAll static void validator() throws Exception {
@@ -54,17 +68,25 @@ class CookGoldenTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"albedo,COLOR", "cutout,COLOR_CUTOUT", "normal,NORMAL", "roughness,DATA", "odd,COLOR"})
+  @CsvSource({"albedo,COLOR", "cutout,COLOR_CUTOUT", "normal,NORMAL", "roughness,DATA", "odd,COLOR",
+      "leaf-bc1,COLOR_CUTOUT", "gradient-bc3,COLOR"})
   void cookValidateReadAndCompareEveryLevel(String name, CookSettings.Usage usage,
       @TempDir Path dir) throws Exception {
     Path input = switch (name) {
-      case "cutout" -> ROOT.resolve("mip/plant-leaves.png");
+      case "cutout", "leaf-bc1" -> ROOT.resolve("mip/plant-leaves.png");
       case "roughness" -> ROOT.resolve("cook/roughness.png");
-      case "odd" -> gradient(dir);
+      case "odd", "gradient-bc3" -> gradient(dir);
       default -> ROOT.resolve("bc7/" + name + ".png");
     };
     Path output = dir.resolve("out.ktx2");
-    var settings = CookSettings.defaults(usage);
+    var defaults = CookSettings.defaults(usage);
+    var format = switch (name) {
+      case "leaf-bc1" -> CookSettings.Format.BC1;
+      case "gradient-bc3" -> CookSettings.Format.BC3;
+      default -> CookSettings.Format.AUTO;
+    };
+    var settings = new CookSettings(usage, format, defaults.quality(), defaults.filter(),
+        defaults.edgeMode(), defaults.alphaThreshold(), true, defaults.parallelism());
     TextureCooker.cookFile(input, output, settings);
     assertEquals(2, TextureCooker.COOK_VERSION);
     String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(output)));
@@ -80,33 +102,58 @@ class CookGoldenTest {
         usage == CookSettings.Usage.NORMAL, 1);
     try (var arena = Arena.ofConfined()) {
       var texture = Ktx2Reader.read(output, arena);
-      assertEquals(data ? VkFormat.BC7_UNORM_BLOCK : VkFormat.BC7_SRGB_BLOCK,
-          texture.knownFormat().orElseThrow());
+      var vk = switch (name) {
+        case "normal" -> VkFormat.BC5_UNORM_BLOCK;
+        case "roughness" -> VkFormat.BC4_UNORM_BLOCK;
+        case "leaf-bc1" -> VkFormat.BC1_RGBA_SRGB_BLOCK;
+        case "gradient-bc3" -> VkFormat.BC3_SRGB_BLOCK;
+        default -> VkFormat.BC7_SRGB_BLOCK;
+      };
+      assertEquals(vk, texture.knownFormat().orElseThrow());
       assertArrayEquals("DynamisTexture cook 2\0".getBytes(StandardCharsets.UTF_8),
           texture.keyValues().get("KTXwriter"));
-      var reference = Quantize.toRgba8(MipGenerator.generate(image, policy, arena), image.colorSpace());
+      var working = MipGenerator.generate(image, policy, arena);
+      var reference = name.equals("leaf-bc1") ? Quantize.toCutoutRgba8(working, image.colorSpace(), 1 << 23)
+          : Quantize.toRgba8(working, image.colorSpace());
       assertEquals(reference.levels().size(), texture.levels().size());
-      int channels = image.format().hasAlpha() ? 4 : 3;
+      int channels = image.format().hasAlpha() && vk != VkFormat.BC1_RGBA_SRGB_BLOCK ? 4 : 3;
       double[] scores = new double[texture.levels().size()];
       for (int level = 0; level < scores.length; level++) {
         var ref = reference.levels().get(level);
         int w = Math.max(1, image.width() >> level), h = Math.max(1, image.height() >> level);
         var bytes = texture.levels().get(level);
-        assertEquals(16L * Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4), bytes.byteSize());
+        assertEquals((long) vk.blockBytes() * Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4), bytes.byteSize());
         var decoded = BlockDecoder.decode(texture.knownFormat().orElseThrow(), bytes, w, h);
-        long squared = 0;
+        if (data) {
+          scores[level] = CookMetrics.scalar(ref, decoded, bytes);
+          if (usage == CookSettings.Usage.NORMAL) {
+            var angles = CookMetrics.angles(working.levels().get(level), decoded);
+            for (int metric = 0; metric < angles.length; metric++) {
+              assertTrue(angles[metric] <= NORMAL_ANGLES[level][metric] + 0.001,
+                  "normal angle at mip " + level + ": " + Arrays.toString(angles));
+            }
+          }
+          continue;
+        }
+        long squared = 0, samples = 0;
         for (long pixel = 0; pixel < ref.pixels().byteSize(); pixel += 4) {
+          if (vk == VkFormat.BC1_RGBA_SRGB_BLOCK) {
+            int alpha = ref.pixels().get(ValueLayout.JAVA_BYTE, pixel + 3) & 255;
+            assertEquals(alpha, decoded.pixels().get(ValueLayout.JAVA_BYTE, pixel + 3) & 255);
+            if (alpha == 0) continue;
+          }
+          samples += channels;
           for (int c = 0; c < channels; c++) {
             long at = pixel + c;
             int d = (ref.pixels().get(ValueLayout.JAVA_BYTE, at) & 255)
                 - (decoded.pixels().get(ValueLayout.JAVA_BYTE, at) & 255);
             squared += d * d;
           }
-          if (channels == 3) {
+          if (channels == 3 && vk == VkFormat.BC7_SRGB_BLOCK) {
             assertTrue((decoded.pixels().get(ValueLayout.JAVA_BYTE, pixel + 3) & 255) >= 254);
           }
         }
-        scores[level] = 10 * StrictMath.log10(65025.0 * channels * w * h / squared);
+        scores[level] = squared == 0 ? Double.POSITIVE_INFINITY : 10 * StrictMath.log10(65025.0 * samples / squared);
       }
       System.out.println("GOLDEN " + name + " " + sha + " " + Arrays.toString(scores));
       assertEquals(V2_SHA[golden], sha);
@@ -134,7 +181,7 @@ class CookGoldenTest {
       args[i] = switch (record[i].getName()) {
         case "usage" -> CookSettings.Usage.NORMAL;
         case "format" -> CookSettings.Format.RGBA8;
-        case "bc7Quality" -> BlockQuality.FAST;
+        case "quality" -> BlockQuality.FAST;
         case "filter" -> MipSettings.Filter.KAISER;
         case "edgeMode" -> MipSettings.EdgeMode.MIRROR;
         case "alphaThreshold" -> 0.75;

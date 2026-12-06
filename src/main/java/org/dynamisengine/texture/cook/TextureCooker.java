@@ -3,6 +3,8 @@ package org.dynamisengine.texture.cook;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -47,25 +49,67 @@ public final class TextureCooker {
         ? OptionalDouble.of(settings.alphaThreshold()) : OptionalDouble.empty();
     var mips = new MipSettings(settings.filter(), settings.edgeMode(), !settings.dataChannels(),
         threshold, settings.usage() == CookSettings.Usage.NORMAL, settings.parallelism());
-    boolean bc7 = settings.format() == CookSettings.Format.BC7;
+    var storage = settings.resolve(source.format());
+    boolean binary = storage.block == BlockFormat.BC1 && source.format().hasAlpha();
+    boolean cutout = settings.usage() == CookSettings.Usage.COLOR_CUTOUT;
+    if (binary && !cutout) {
+      requireBinaryAlpha(source);
+    }
     try (Arena scratch = Arena.ofConfined()) {
       var working = settings.mipmaps() ? MipGenerator.generate(image, mips, scratch)
           : new MipChain(List.of(MipGenerator.baseLevel(image, mips, scratch)), scratch);
-      var target = new MipChain(working.levels(), bc7 ? scratch : Arena.ofAuto());
-      var quantized = Quantize.toRgba8(target, image.colorSpace());
+      var target = new MipChain(working.levels(), storage.block != null ? scratch : Arena.ofAuto());
+      var quantized = binary
+          ? Quantize.toCutoutRgba8(target, image.colorSpace(),
+              (int) StrictMath.ceil((cutout ? settings.alphaThreshold() : 0.5) * (1 << 24)))
+          : Quantize.to8(target, storage.pixels, image.colorSpace());
       var alpha = source.format().hasAlpha() ? AlphaPolicy.PRESERVE
           : AlphaPolicy.NONE;
-      var search = new BlockSettings(settings.bc7Quality(), alpha, settings.parallelism());
+      var search = new BlockSettings(settings.quality(), alpha, settings.parallelism());
       List<MemorySegment> levels = quantized.levels().stream()
-          .map(level -> bc7 ? BlockEncoder.encode(level, BlockFormat.BC7, search) : level.pixels())
+          .map(level -> storage.block == null ? level.pixels()
+              : BlockEncoder.encode(level, storage.block, search))
           .toList();
-      var format = bc7
-          ? BlockEncoder.vkFormat(BlockFormat.BC7, quantized.levels().getFirst(), alpha)
+      var format = storage.block != null
+          ? BlockEncoder.vkFormat(storage.block, quantized.levels().getFirst(), alpha)
           : (image.colorSpace() == ColorSpace.SRGB
               ? VkFormat.R8G8B8A8_SRGB : VkFormat.R8G8B8A8_UNORM);
       var writer = ("DynamisTexture cook " + COOK_VERSION + "\0").getBytes(StandardCharsets.UTF_8);
       return new Ktx2Texture(format.value(), image.width(), image.height(), levels,
           Map.of("KTXwriter", writer));
+    }
+  }
+
+  private static void requireBinaryAlpha(Image source) {
+    int bytes = source.format().bytesPerChannel();
+    var shortLE = ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    var intLE = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    for (int y = 0; y < source.height(); y++) {
+      for (int x = 0; x < source.width(); x++) {
+        long at = y * source.rowStride() + (4L * x + 3) * bytes;
+        boolean binary = switch (source.format()) {
+          case RGBA8_UNORM -> {
+            int v = source.pixels().get(ValueLayout.JAVA_BYTE, at);
+            yield v == 0 || v == -1;
+          }
+          case RGBA16_UNORM -> {
+            int v = source.pixels().get(shortLE, at);
+            yield v == 0 || v == -1;
+          }
+          case RGBA32_SFLOAT -> {
+            int bits = source.pixels().get(intLE, at);
+            yield (bits & 0x7fffffff) == 0 || bits == 0x3f800000;
+          }
+          case RGBA32_Q24 -> {
+            int v = source.pixels().get(intLE, at);
+            yield v == 0 || v == (1 << 24);
+          }
+          default -> throw new AssertionError(source.format());
+        };
+        if (!binary) {
+          throw new IllegalArgumentException("BC1 requires binary alpha; use BC3 or BC7");
+        }
+      }
     }
   }
 
