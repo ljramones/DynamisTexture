@@ -422,7 +422,7 @@ As M1's Phase 6, with these changes:
 |---|---|---|---|---|
 | 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | `b1b68ee` | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
 | 2 | T2, E1, E2, G2 | [#12](https://github.com/ljramones/DynamisTexture/pull/12) | `058fba1` | G2 passed all 16 UNORM inputs. BC5 UNORM had lower mean angular error on both normals. [Evidence](benchmarks/bc45-g2-2026-12-06.md) |
-| 3 | E3, E4, G1, G3 | [#13](https://github.com/ljramones/DynamisTexture/pull/13) | | G1 and G3 passed on all 12 gated inputs. [Quality and histograms](benchmarks/bc123-2026-12-06.md) |
+| 3 | E3, E4, G1, G3 | [#13](https://github.com/ljramones/DynamisTexture/pull/13) | `18a3bfc` | G1 and G3 passed on all 12 gated inputs. [Quality and histograms](benchmarks/bc123-2026-12-06.md) |
 | 4 | MA1–MA6 | | | |
 | 5 | C1–C5, T3, G4, G5 | | | |
 | 6 | Release 0.2.0 | | | |
