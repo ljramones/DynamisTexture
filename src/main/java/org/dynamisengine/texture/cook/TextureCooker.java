@@ -30,7 +30,7 @@ import org.dynamisengine.texture.mip.Quantize;
 /** Deterministically cooks PNG samples to a single 2D texture. */
 public final class TextureCooker {
   /** Version of the cooked-byte contract. */
-  public static final int COOK_VERSION = 1;
+  public static final int COOK_VERSION = 2;
 
   private TextureCooker() {}
 

@@ -35,9 +35,9 @@ indices. An unchanged axis has one tap of weight W.
 
 Apply the X rows, then the Y rows. On each pass accumulate in tap order and use
 `(sum + 8192) >> 14`. Keep signed horizontal results. For straight channels
-clamp after the vertical pass. For alpha-weighted colour filter the three full
-products C × A alongside straight RGBA. Divide each filtered product by filtered
-alpha, rounding to nearest, before clamping to [0,U]. For a negative divisor negate
+clamp after the vertical pass. For alpha-weighted colour filter the three UNORM16 products nearest(C × A / U) alongside straight RGBA. Compute the
+product plus 32767 in unsigned 32 bits (maximum 4294868992). Divide each filtered
+premultiplied channel times U by filtered alpha, rounding to nearest, then clamp. For a negative divisor negate
 both operands first. For zero use the corresponding straight channel. The next level
 reads this raw level, before coverage correction.
 
@@ -45,10 +45,13 @@ The plan checks that the negative weight mass N of every quantized row is ≤ 40
 The positive mass is W + N ≤ 20480. This certificate bounds every partial sum,
 independent of edge mapping. Straight horizontal values lie in [−16384,81919].
 Vertical partial sums have magnitude ≤ 20480 × 81919 + 4096 × 16384, including
-ample room for the bias in signed 32 bits. For premultiplied input replace the input
-upper bound U by U². The horizontal bound is less than 1.25 U² + 1 in magnitude.
-The vertical sum is below 24576 × (1.25 U² + 1), well within signed 64 bits.
-Even an identity tap on opaque white requires W × U², above unsigned 32 bits.
+ample room for the bias in signed 32 bits. The same bound holds for premultiplied channels. Return the clamped endpoints before
+multiplying for unpremultiplication. For a positive interior component p above U, compute the equivalent complement
+U − floor(((alpha − p) × U + floor((alpha − 1)/2)) / alpha). The vertical bound
+above puts alpha below 106500, so alpha − p < 40965. Both branches fit unsigned
+32 bits including the bias. Keeping C × A
+in working units also makes fully green opaque samples mixed with transparent red
+stay exactly green through division.
 
 ## Normals
 

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
-import org.dynamisengine.texture.internal.color.Transfer;
 
 /** Conversion from linear working levels to packed eight-bit RGBA. */
 public final class Quantize {
@@ -13,7 +12,7 @@ public final class Quantize {
 
   /** Encodes colour using the requested transfer function and keeps alpha linear.
    *
-   * @param chain linear RGBA float mip levels
+   * @param chain linear RGBA16_UNORM mip levels
    * @param target colour space for the quantized levels
    * @return new levels in the chain's allocator
    */
@@ -23,16 +22,16 @@ public final class Quantize {
     }
     var levels = new ArrayList<Image>();
     for (Image level : chain.levels()) {
-      if (level.format() != PixelFormat.RGBA32_SFLOAT || level.colorSpace() != ColorSpace.LINEAR) {
-        throw new IllegalArgumentException("chain must contain linear RGBA float levels");
+      if (level.format() != PixelFormat.RGBA16_UNORM || level.colorSpace() != ColorSpace.LINEAR) {
+        throw new IllegalArgumentException("chain must contain linear RGBA16_UNORM levels");
       }
       long stride = level.width() * 4L;
       var output = chain.allocator().allocate(stride * level.height(), 1);
       for (int y = 0; y < level.height(); y++) {
         for (long c = 0; c < stride; c++) {
-          float value = level.pixels().get(MipGenerator.FLOAT, y * level.rowStride() + 4 * c);
+          int value = level.pixels().get(IntegerPixels.U16, y * level.rowStride() + 2 * c) & 65535;
           int code = target == ColorSpace.SRGB && c % 4 < 3
-              ? Transfer.linearToSrgb8(value) : Transfer.toUnorm8(value);
+              ? IntegerPixels.srgb8(value) : IntegerPixels.unorm8(value);
           output.set(ValueLayout.JAVA_BYTE, y * stride + c, (byte) code);
         }
       }

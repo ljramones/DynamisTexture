@@ -89,32 +89,47 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
         negativeMass -= Math.min(0, weight);
       }
       if (negativeMass > 4096) {
-        throw new IllegalArgumentException("axis exceeds signed accumulator proof: " + negativeMass);
+        throw new IllegalArgumentException("excess negative weight mass: " + negativeMass);
       }
     }
 
-    /** {@return the mapped source coordinates as read-only native-order int32 values} */
+    /** Exposes the mapped source coordinates as read-only native-order int32 values.
+     *
+     * @return read-only table in native integer order
+     */
     public MemorySegment indices() {
       return MemorySegment.ofArray(indices).asReadOnly();
     }
 
-    /** {@return the signed Q14 weights as read-only native-order int32 values} */
+    /** Exposes the signed Q14 weights as read-only native-order int32 values.
+     *
+     * @return read-only table in native integer order
+     */
     public MemorySegment weights() {
       return MemorySegment.ofArray(weights).asReadOnly();
     }
   }
 
-  /** {@return the read-only int32 sRGB8 to linear UNORM16 conversion table} */
+  /** Exposes the read-only int32 sRGB8 to linear UNORM16 conversion table.
+   *
+   * @return read-only table in native integer order
+   */
   public MemorySegment srgb8ToLinear() {
     return MemorySegment.ofArray(FROM_8).asReadOnly();
   }
 
-  /** {@return the read-only int32 sRGB16 to linear UNORM16 conversion table} */
+  /** Exposes the read-only int32 sRGB16 to linear UNORM16 conversion table.
+   *
+   * @return read-only table in native integer order
+   */
   public MemorySegment srgb16ToLinear() {
     return MemorySegment.ofArray(FROM_16).asReadOnly();
   }
 
-  /** {@return the read-only int32 thresholds for encoding linear UNORM16 to sRGB8} */
+  /** Exposes the read-only int32 thresholds for encoding linear UNORM16 to sRGB8.
+   *
+   * @return read-only table in native integer order
+   */
   public MemorySegment srgb8Thresholds() {
     return MemorySegment.ofArray(TO_8).asReadOnly();
   }

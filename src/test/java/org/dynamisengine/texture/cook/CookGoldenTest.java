@@ -34,19 +34,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 class CookGoldenTest {
   private static final Path ROOT = Path.of("src/test/resources/fixtures");
   private static final List<String> NAMES = List.of("albedo", "cutout", "normal", "roughness", "odd");
-  private static final String[] V1_SHA = {
-      "9d524df2d0e25d2965faa633ec5573f3c5251ed41e9b8ce9f9a154c1b03e41cb",
-      "c0834d78850ee2663f4758431aba2d39d01ae0be588d5b45df313049fcab0dbb",
-      "b6c3361bcb2464e6ae10fa9f7119f7f7495c274198e84b7355275a4cc5b346d3",
-      "41364ddda2a0611fdc63acc1ecd4cde1c2ecbe1adf50b71a2cedbbd2fab25dcc",
-      "eb5aefb1723056f7a6aa676e3276fe6803bf13895fec78f045758a171fd73047"
+  private static final String[] V2_SHA = {
+      "f506dd272a9e2671b13c312a55ea259c2180c661e64b4b1c9213b672a2f1c7b0",
+      "2bea3967493d310c3e6b11903c73f13e039340a538d6892e17f85a13fbeafe11",
+      "01a61a455317b22f634066b4d9b9fddd1898096846baca6cbf9f368756464f47",
+      "ceccfd8a585322a7f2fff5bf08c563f708249657f462d9718ea839af73d79d3a",
+      "3efcdeb67e8e78278d5237938515c04fabc524f5ff69341806e4b716bfc5820d"
   };
-  private static final double[][] V1_PSNR = {
-      {53.568834, 53.352999, 53.110518, 54.943216, 53.481936, 55.912316, Double.POSITIVE_INFINITY},
-      {44.751272, 42.935411, 42.053845, 37.811593, 32.500909, 31.775652, 43.639878, Double.POSITIVE_INFINITY},
-      {51.270239, 55.053170, 56.772523, 58.659327, 64.943216, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
-      {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
-          Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+  private static final double[][] V2_PSNR = {
+      {53.568834, 53.381322, 53.110518, 54.943216, 53.481936, 55.912316, Double.POSITIVE_INFINITY},
+      {44.751272, 42.943913, 42.205610, 38.102480, 32.182046, 30.274169, 43.939511, Double.POSITIVE_INFINITY},
+      {51.270239, 55.102164, 56.814082, 58.659327, 64.943216, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
+      {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
       {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY}
   };
 
@@ -67,7 +66,7 @@ class CookGoldenTest {
     Path output = dir.resolve("out.ktx2");
     var settings = CookSettings.defaults(usage);
     TextureCooker.cookFile(input, output, settings);
-    assertEquals(1, TextureCooker.COOK_VERSION);
+    assertEquals(2, TextureCooker.COOK_VERSION);
     String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(output)));
     KtxValidator.validate(output);
     int golden = NAMES.indexOf(name);
@@ -83,7 +82,7 @@ class CookGoldenTest {
       var texture = Ktx2Reader.read(output, arena);
       assertEquals(data ? VkFormat.BC7_UNORM_BLOCK : VkFormat.BC7_SRGB_BLOCK,
           texture.knownFormat().orElseThrow());
-      assertArrayEquals("DynamisTexture cook 1\0".getBytes(StandardCharsets.UTF_8),
+      assertArrayEquals("DynamisTexture cook 2\0".getBytes(StandardCharsets.UTF_8),
           texture.keyValues().get("KTXwriter"));
       var reference = Quantize.toRgba8(MipGenerator.generate(image, policy, arena), image.colorSpace());
       assertEquals(reference.levels().size(), texture.levels().size());
@@ -110,10 +109,10 @@ class CookGoldenTest {
         scores[level] = 10 * StrictMath.log10(65025.0 * channels * w * h / squared);
       }
       System.out.println("GOLDEN " + name + " " + sha + " " + Arrays.toString(scores));
-      assertEquals(V1_SHA[golden], sha);
-      assertEquals(V1_PSNR[golden].length, scores.length);
+      assertEquals(V2_SHA[golden], sha);
+      assertEquals(V2_PSNR[golden].length, scores.length);
       for (int i = 0; i < scores.length; i++) {
-        assertTrue(scores[i] >= V1_PSNR[golden][i] - 0.01, name + " level " + i);
+        assertTrue(scores[i] >= V2_PSNR[golden][i] - 0.01, name + " level " + i);
       }
     }
   }

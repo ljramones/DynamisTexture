@@ -5,6 +5,7 @@ import java.util.List;
 import org.dynamisengine.texture.image.Image;
 
 /** Ordered image levels starting at full resolution.
+ * Generated working levels use linear RGBA16_UNORM.
  *
  * @param levels immutable list of image views
  * @param allocator owner of the level storage, also used for quantization
