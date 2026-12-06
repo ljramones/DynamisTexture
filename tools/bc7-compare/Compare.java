@@ -31,7 +31,7 @@ public final class Compare {
           + "alpha_psnr_db,ssim_rgb,source_coverage,decoded_coverage,seconds,"
           + "mode0,mode1,mode2,mode3,mode4,mode5,mode6,mode7,rgba_psnr_db,gate_metric,gate_psnr_db,"
           + "opaque_texels_changed,binary_blocks_changed,max_rgba_error,native_process_wall_s,"
-          + "native_encode_cpu_s,matched_single_overhead_s");
+          + "native_encode_cpu_s,matched_single_overhead_s,native_timing_pairs,native_timing_status");
       for (var entry : corpus) {
         byte[] source = CorpusImage.pixels(entry.path());
         double reference = 0;
@@ -78,10 +78,11 @@ public final class Compare {
               entry.alpha() ? "RGBA" : "RGB", score, m.opaqueChanged(), m.binaryBlocksChanged(),
               m.maxError());
           if (timing == null) {
-            out.println(",,,");
+            out.println(",,,,,");
           } else {
-            out.printf(Locale.ROOT, ",%.9f,%.9f,%.9f%n", timing.processSeconds(), timing.cpuSeconds(),
-                timing.overheadSeconds());
+            out.printf(Locale.ROOT, ",%.9f,%.9f,%.9f,%d,%s%n", timing.processSeconds(),
+                timing.cpuSeconds(), timing.overheadSeconds(), timing.pairs(),
+                timing.encodeSeconds() > 0 ? "positive" : "below_overhead_resolution");
           }
           if (gate && i == 0) {
             reference = score;

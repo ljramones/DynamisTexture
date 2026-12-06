@@ -637,5 +637,5 @@ or as linear UNORM, and the alpha as linear UNORM. The result is tagged with the
 | 2 | F1–F8, CR5 | [#4](https://github.com/ljramones/DynamisTexture/pull/4) | `78ff83b` | Linear mip chains, caller allocation, material filtering and quantization. |
 | 3 | K1–K3 | [#5](https://github.com/ljramones/DynamisTexture/pull/5) | `a1c3981` | KTX2 reader, writer and required KTX-Software 4.4.2 verification. |
 | 4 | B1–B3, T1 | [#6](https://github.com/ljramones/DynamisTexture/pull/6) | `12c3750` | Eight-mode BC7 and independent Linux ISPC fixtures. Mac uses the C++ fallback. |
-| 5 | C1–C5, T2, CR7–CR13 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | Open | T-G1 stopped the phase at 0.970466 dB on RGB only. The [chunk 3 review](dynamistexture-m1-chunk3-review.md) amended the gate. [First quality report](benchmarks/bc7-2026-12-05.md). |
+| 5 | C1–C5, T2, CR7–CR13 | [#7](https://github.com/ljramones/DynamisTexture/pull/7) | See PR merge record | Amended T-G1 passed at 0.180272 dB mean gap and 0.408150 dB worst (fern). [Native comparison](benchmarks/bc7-2026-12-06.md) · [First RGB-only stop](benchmarks/bc7-2026-12-05.md). |
 | 6 | R1–R4 | | | |

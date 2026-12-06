@@ -34,7 +34,7 @@ TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
     CookSettings.defaults(CookSettings.Usage.COLOR_CUTOUT));
 ```
 
-`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The default output is BC7 with a full mip chain. The [M1 quality report](docs/benchmarks/bc7-2026-12-05.md) records the comparison that stopped Phase 5 for owner review.
+`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The default uses BALANCED BC7 and writes a full mip chain. A source without an alpha channel may decode to alpha 254 or 255. A source with alpha keeps binary-alpha blocks exact. The native M4 Max comparison covers quality, alpha and encode time for all three quality levels. [M1 benchmark report](docs/benchmarks/bc7-2026-12-06.md)
 
 ## Planned scope
 

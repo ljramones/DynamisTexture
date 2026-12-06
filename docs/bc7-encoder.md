@@ -10,7 +10,7 @@ Within a subset, find the sample farthest from its centroid. Two covariance powe
 
 Try both values of each stored p-bit. In mode 1 both endpoints in a subset share the bit. Quantize to the closest expanded endpoint code with the required parity. Assign each valid texel the palette entry with the smallest sum of squared errors. Refit the two endpoints by least squares with these indices fixed. Stop refinement at a singular system, zero error, or lack of improvement. Swap endpoint order and complement indices as needed for each anchor.
 
-| Quality | Ranked patterns fitted per mode | Maximum endpoint fits |
+| Quality | Patterns fitted per partitioned mode | Maximum fits before quantized endpoint search |
 |---|---:|---:|
 | FAST | 1 | 1 |
 | BALANCED (default) | 3 | 2 |
