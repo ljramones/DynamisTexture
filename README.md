@@ -27,6 +27,15 @@ Build and run the checks with JDK 25 and `mvn -B clean verify` after installing 
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
 [M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.
 
+## Cooking a PNG
+
+```java
+TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
+    CookSettings.defaults(CookSettings.Usage.COLOR_CUTOUT));
+```
+
+`TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The default uses BALANCED BC7 and writes a full mip chain. A source without an alpha channel may decode to alpha 254 or 255. A source with alpha keeps binary-alpha blocks exact. The native M4 Max comparison covers quality, alpha and encode time for all three quality levels. [M1 benchmark report](docs/benchmarks/bc7-2026-12-06.md)
+
 ## Planned scope
 
 **Decode:** PNG, JPEG, Radiance HDR and OpenEXR.

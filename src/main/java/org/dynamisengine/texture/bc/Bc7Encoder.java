@@ -42,7 +42,7 @@ public final class Bc7Encoder {
     int workers = Math.min(rows, Math.min(settings.parallelism(),
         Runtime.getRuntime().availableProcessors()));
     if (workers == 1) {
-      encodeRows(image, settings.quality(), output, 0, rows, columns);
+      encodeRows(image, settings, output, 0, rows, columns);
     } else {
       try (var pool = new ForkJoinPool(workers); var shared = Arena.ofShared()) {
         // Copy active row bytes only when workers cannot access the caller's segment.
@@ -50,7 +50,7 @@ public final class Bc7Encoder {
             Thread.currentThread())).join();
         Image input = accessible ? image : share(image, shared);
         pool.submit(() -> IntStream.range(0, workers).parallel().forEach(worker ->
-            encodeRows(input, settings.quality(), output, (int) ((long) rows * worker / workers),
+            encodeRows(input, settings, output, (int) ((long) rows * worker / workers),
                 (int) ((long) rows * (worker + 1) / workers), columns))).join();
       }
     }
@@ -67,9 +67,9 @@ public final class Bc7Encoder {
         stride, pixels);
   }
 
-  private static void encodeRows(Image image, Bc7Settings.Quality quality, MemorySegment output,
+  private static void encodeRows(Image image, Bc7Settings settings, MemorySegment output,
       int first, int end, int columns) {
-    var search = new BlockSearch(quality);
+    var search = new BlockSearch(settings);
     for (int by = first; by < end; by++) {
       for (int bx = 0; bx < columns; bx++) {
         int mask = 0;

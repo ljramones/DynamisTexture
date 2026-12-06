@@ -25,20 +25,21 @@ class Bc7EncoderTest {
       {"5d0350ec0f2848fcf5ca6feeb628b0aaf1f996a51b67af715b03c951883f878c",
           "7c1eef2c513c963be9732ac5a07047d63632e7bd2a7bd10ba7d85497bd951f24",
           "b802bc1ec9ea00a46c37a86bbf5ccedbf9b6484a10caf12b2df8b23989a4293f"},
-      {"a43234a1e27c85f98c727ad39bc8a1f615d1232b88b9229bcc135d8515328053",
-          "254ad4ac250c4044420a84cd342616751e3f291fe9ff88979eb6762e08a3744d",
-          "5fd6b3495d595bb688688f9870a3146e37f679d3d229c5532608d42094413780"}
+      {"dbd77e9e474749c379339145c3e2580042b10633c383c4a51da2aeb342aed2da",
+          "bc021e49f87b08faf6ba10898a8b801d54c4342ce7eb3a4db19f97249009b2a6",
+          "d96f3b77d024467d37795e4be6a62dc5185a22e9bd93db337aab8395921654e1"}
   };
   static final double[][] FLOOR = {
       {52.255024, 44.021398, 48.799270},
       {52.656727, 44.458995, 49.086406},
-      {52.693962, 44.549695, 49.147613}
+      {52.756056, 44.726156, 49.390098}
   };
 
   @ParameterizedTest
   @EnumSource(Bc7Settings.Quality.class)
   void qualityRegressionAlphaAndModeHistogram(Bc7Settings.Quality quality) throws Exception {
     int[] histogram = new int[8];
+    var regressionChecks = new java.util.ArrayList<org.junit.jupiter.api.function.Executable>();
     for (String name : List.of("albedo", "cutout", "normal", "synthetic", "binary")) {
       Image input = switch (name) {
         case "synthetic" -> Bc7Fixtures.synthetic();
@@ -61,13 +62,47 @@ class Bc7EncoderTest {
         int col = CROPS.indexOf(name);
         System.out.printf(Locale.ROOT, "%s %s %.6f %s%n", quality, name, psnr, sha);
         assertTrue(psnr >= FLOOR[row][col] - 0.01);
-        assertEquals(HASH[row][col], sha, name);
+        regressionChecks.add(() -> assertEquals(HASH[row][col], sha, name));
       }
     }
+    assertAll(regressionChecks);
     System.out.println(quality + " modes " + Arrays.toString(histogram));
     if (quality == Bc7Settings.Quality.BEST) {
       assertTrue(Arrays.stream(histogram).allMatch(count -> count > 0));
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(Bc7Settings.Quality.class)
+  void unusedAlphaBoundsAndRejectsNonopaqueInput(Bc7Settings.Quality quality) throws Exception {
+    byte[] rgba = new byte[13 * 9 * 4];
+    new Random(42).nextBytes(rgba);
+    for (int i = 3; i < rgba.length; i += 4) {
+      rgba[i] = (byte) 255;
+    }
+    var image = Bc7Fixtures.image(13, 9, rgba);
+    var policy = new Bc7Settings(quality, Bc7Settings.AlphaPolicy.NONE, 8);
+    var blocks = Bc7Encoder.encode(image, policy);
+    var decoded = Bc7Decoder.decode(blocks, 13, 9, image.colorSpace());
+    for (int i = 3; i < rgba.length; i += 4) {
+      assertTrue((decoded.pixels().get(Bc7Fixtures.BYTE, i) & 255) >= 254);
+    }
+    rgba[rgba.length - 1] = (byte) 254;
+    assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(image, policy));
+  }
+
+  @Test void interiorPaletteReconstructsNarrowColorCluster() throws Exception {
+    // Native fern block 32 is lossless. Its green and blue are between the mode-4 endpoint
+    // grid positions. Red takes just two values and alpha is exactly zero.
+    byte[] source = new byte[64];
+    for (int i = 0; i < 16; i++) {
+      source[4 * i] = (byte) (i == 4 || i == 8 || i == 12 ? 78 : 77);
+      source[4 * i + 1] = 98;
+      source[4 * i + 2] = 45;
+    }
+    var blocks = Bc7Encoder.encode(Bc7Fixtures.image(4, 4, source),
+        new Bc7Settings(Bc7Settings.Quality.BEST, 1));
+    assertArrayEquals(source, Bc7Decoder.decodeBlock(blocks));
   }
 
   private static Image syntheticAlpha() {

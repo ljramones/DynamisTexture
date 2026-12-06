@@ -7,6 +7,19 @@ import javax.imageio.ImageIO;
 /** Converts raw source samples into the small, distributable BC7 conformance inputs. */
 public final class FixtureInputs {
   public static void main(String[] args) throws Exception {
+    if (args.length == 3 && args[0].equals("--roughness")) {
+      Raster samples = ImageIO.read(Path.of(args[1]).toFile()).getRaster();
+      BufferedImage gray = new BufferedImage(64, 64, BufferedImage.TYPE_BYTE_GRAY);
+      int max = (1 << samples.getSampleModel().getSampleSize(0)) - 1;
+      for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+          int value = samples.getSample(256 + x, 320 + y, 0);
+          gray.getRaster().setSample(x, y, 0, (value * 255 + max / 2) / max);
+        }
+      }
+      ImageIO.write(gray, "png", Path.of(args[2]).toFile());
+      return;
+    }
     Path dest = Path.of(args[0]);
     Files.createDirectories(dest);
     crop(Path.of(args[1]), dest.resolve("albedo.png"));

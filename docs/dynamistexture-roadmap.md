@@ -1,7 +1,8 @@
 # DynamisTexture roadmap: AAA-class textures in Java
 
 Status: Issued 2026-12-05. It was extended the same day with the state-of-the-art milestones
-(M9–M16), which the owner approved. Decisions TD1–TD6 are recommended defaults awaiting the owner.
+(M9–M16), which the owner approved, and with GPU acceleration through DynamisGPU (O5, M17).
+The owner approved O1–O5 and TD1–TD7 on 2026-12-05. TD8, from the M1 chunk 3 review, awaits the owner.
 [Charter](charter.md) · [M1 work order](dynamistexture-m1-work-order.md)
 
 | | |
@@ -28,8 +29,9 @@ images with the same settings.
 
 **Speed:** within 1.5–2× of the native reference on a single thread at equal quality, and faster
 than it on wall-clock time with all cores. Mip generation and decoding should be limited by memory
-bandwidth, not by computation. The [Performance targets](#performance-targets) table sets the figure
-for each item.
+bandwidth, not by computation. On the GPU, through DynamisGPU (M17), the same output should be
+produced at a multiple of all-core CPU throughput, for large cooks and for runtime needs. The
+[Performance targets](#performance-targets) table sets the figure for each item.
 
 **What sets it apart:** Java engines can already call native encoders, so raw speed alone is not the
 point. DynamisTexture wins by being pure Java and deterministic, and by being the one integrated
@@ -73,7 +75,8 @@ BC7 (Phases 4–5) is in progress.
 8. **Subsystem boundaries:**
    - DynamisTexture builds and encodes textures, and defines their layouts.
    - DynamisAssetPipeline decides what to cook and when.
-   - DynamisGPU owns upload, residency, streaming and any GPU compute.
+   - DynamisGPU owns upload, residency, streaming and GPU compute. Texture GPU kernels live in its
+     `dynamis-gpu-texture` connector (M17), and DynamisTexture itself never depends on DynamisGPU.
    - The renderer chooses each material slot's final format.
    - DynamisSky consumes the environment maps that M12 produces.
 
@@ -83,15 +86,17 @@ BC7 (Phases 4–5) is in progress.
 |---|---|---|---|
 | O1 | **Write our own decoders.** No ImageIO in `src/main`. | Decoders use `java.base` only. Tests may use ImageIO as an independent cross-check. | OK 2026-12-05 |
 | O2 | **Pure Java encoders, scalar first.** | Each encoder first lands as a correct scalar implementation measured against its reference. Vector API paths follow where profiling shows they pay, and must produce byte-identical output. | OK 2026-12-05 |
-| O3 | **Java only. Native code verifies, never ships.** | Everything written in this repository is Java, apart from CI YAML and the `install.sh` that the release format requires. External C/C++ tools are allowed only to verify the Java implementation, and only as black boxes. Anything else non-Java goes to the owner first. | OK 2026-12-05 |
+| O3 | **Java only. Native code verifies, never ships.** | Everything written in this repository is Java, apart from CI YAML and the `install.sh` that the release format requires. External C/C++ tools are allowed only to verify the Java implementation, and only as black boxes. Anything else non-Java goes to the owner first. Pure Java does not mean CPU only: GPU work goes through DynamisGPU (O5). | OK 2026-12-05 |
 | O4 | **On-disk supercompression and rate-distortion optimization are in scope.** | KTX2 zlib (scheme 3) and Zstandard (scheme 2), plus RDO encoding (M10). Runtime transcoding, such as Basis Universal and UASTC, still waits for the renderer rewrite. | OK 2026-12-05 |
-| O5 | **GPU encoding is held.** | Any GPU path means GPU kernel code or a Java-to-GPU compiler with a native runtime, and both put non-Java code into the product. It needs an owner conversation before it is planned (X3). **The reviewer raises it at the first of these:** (1) the M4 review, comparing all-core throughput with a cook-time budget; (2) the renderer rewrite planning runtime texture encoding, such as runtime virtual texturing; (3) cook time becoming the bottleneck under X1. The options are CPU only, shader kernels in DynamisGPU, or a Java-to-GPU compiler. | Held |
-| TD1 | Zstandard codec | Write our own pure-Java decoder and encoder (RFC 8878), with no third-party dependency. Frames must interoperate with the reference `zstd` in both directions. | Pending |
-| TD2 | Threading | The common `ForkJoinPool` by default, or an `Executor` the caller supplies, as MeshForge decided in RD7. This replaces M1's pool per call, in M4. Output is byte-identical for any thread count. | Pending |
-| TD3 | Working colour space | Linear light with Rec.709/sRGB primaries by default. Rec.2020 and ACEScg are opt-in from M15. Out-of-gamut colours are clipped, and the clip count is reported. | Pending |
-| TD4 | Specular anti-aliasing method | Raise GGX roughness at each mip from the length of the filtered normal (a von Mises–Fisher, Toksvig-style estimate), in the renderer's roughness convention. On by default when a material's normal and roughness maps are cooked together. M11 fixes the exact formula with the renderer. | Pending |
-| TD5 | Ownership of environment prefiltering | DynamisTexture provides deterministic offline functions for GGX specular prefiltering and spherical-harmonic irradiance. DynamisSky and the renderer decide when to call them and with what parameters. Prefiltering at runtime stays the renderer's job. | Pending |
-| TD6 | Release numbering | 0.x at the end of each milestone. 1.0.0 when the desktop AAA set (M1–M4 and M9–M12) is complete. | Pending |
+| O5 | **GPU acceleration goes through DynamisGPU.** | DynamisGPU, the engine's Java GPU library used by other Dynamis systems, is the GPU path for texture work: mip generation, block encoding, rate-distortion search, environment prefiltering and metrics (M17). It follows DynamisGPU's conventions: a connector module, kernels built by `dynamis-gpu-shaders`, and native Metal and Vulkan backends. There are no other GPU paths, such as CUDA or a separate Java-to-GPU compiler. | OK 2026-12-05 |
+| TD1 | Zstandard codec | Write our own pure-Java decoder and encoder (RFC 8878), with no third-party dependency. Frames must interoperate with the reference `zstd` in both directions. | OK 2026-12-05 |
+| TD2 | Threading | The common `ForkJoinPool` by default, or an `Executor` the caller supplies, as MeshForge decided in RD7. This replaces M1's pool per call, in M4. Output is byte-identical for any thread count. | OK 2026-12-05 |
+| TD3 | Working colour space | Linear light with Rec.709/sRGB primaries by default. Rec.2020 and ACEScg are opt-in from M15. Out-of-gamut colours are clipped, and the clip count is reported. | OK 2026-12-05 |
+| TD4 | Specular anti-aliasing method | Raise GGX roughness at each mip from the length of the filtered normal (a von Mises–Fisher, Toksvig-style estimate), in the renderer's roughness convention. On by default when a material's normal and roughness maps are cooked together. M11 fixes the exact formula with the renderer. | OK 2026-12-05 |
+| TD5 | Ownership of environment prefiltering | DynamisTexture provides deterministic offline functions for GGX specular prefiltering and spherical-harmonic irradiance. DynamisSky and the renderer decide when to call them and with what parameters. Prefiltering at runtime stays the renderer's job. | OK 2026-12-05 |
+| TD6 | Release numbering | 0.x at the end of each milestone. 1.0.0 when the desktop AAA set (M1–M4, M9–M12 and M17) is complete. | OK 2026-12-05 |
+| TD7 | GPU placement and output contract | **Placement:** a `dynamis-gpu-texture` connector inside DynamisGPU that depends on `dynamis-texture`, as `dynamis-gpu-noise` depends on fastnoiselitenouveau. DynamisTexture stays GPU-free, so it remains complete on the CPU for headless tools and GitHub-hosted CI. **Contract:** each GPU kernel meets DynamisGPU's "exact against a named CPU reference" bound, producing byte-identical output to DynamisTexture's CPU path at the same settings. Cooks are then reproducible whichever device ran them. A kernel that cannot be exact gets its own settings identity, so its output never shares a cache entry with CPU output, and it is limited to previews and runtime encoding. **Precedent:** MeshForge's RD4 and CLOD-4 use the same split. MeshForge supplies the CPU reference, DynamisGPU implements the kernels in its own repository, and a DynamisGPU test proves its output matches that reference. | OK 2026-12-05 |
+| TD8 | Block-compressed alpha when the source has none | **Sources without an alpha channel:** the encoder treats alpha as unused. It may decode alpha as 254 or 255, and doesn't count alpha error. That is what bc7e.ispc does, and it frees mode 6's p-bits for colour. **Sources with an alpha channel:** they keep exact guarantees. Opaque blocks decode to 255, and blocks whose alpha is only 0 and 255 keep it exactly, which bc7e.ispc does not do. **Renderers** take opacity from the material, not from sampling the alpha of a texture cooked without alpha. **Gain** on the M1 corpus, with the M1 search: 0.14 dB mean on the four albedo maps (0.44 dB on painted metal), and 0.54 dB and 4.7 dB on the two roughness maps. Normal maps were unchanged. The same rule applies to later block formats that store alpha. [Chunk 3 review](dynamistexture-m1-chunk3-review.md) | Recommended; awaiting owner |
 
 ## Milestones
 
@@ -116,16 +121,30 @@ listed after the table, not the numbers.
 | M14 | Source formats II | SRC-4–SRC-6 | M | M5 |
 | M15 | Colour management | CM-1–CM-3 | M | M5; TD3 |
 | M16 | Scale and tooling | SCALE-1–SCALE-4 | L | M4 |
+| M17 | GPU acceleration through DynamisGPU (parallel track) | GPU-1–GPU-5 | L | GPU-1 and GPU-2 on M1; GPU-3 on M9; O5, TD7; DynamisGPU 2.0.0 (restructure Phase 16) |
 
-**Execution order:** M1, M2, M3, M9, M4, M10, M11, M12, M5, M6, M13, M14, M15, M7, M8, M16. The tooling
-items (TOOL-1–TOOL-3) grow alongside them.
+**Execution order:** M1, M2, M3, M9, M4, M10, M11, M12, M5, M6, M13, M14, M15, M7, M8, M16.
+
+**M17 runs in parallel,** in a DynamisGPU session:
+- GPU-1 and GPU-2 (the connector and mipmaps) start when M1 closes.
+- GPU-3 (block encoding) starts when M9 closes.
+- GPU-4 follows GPU-3, and GPU-5 items arrive with the milestones they accelerate.
+
+The tooling items (TOOL-1–TOOL-3) grow alongside everything.
 
 **Why this order:**
 - **M1–M3** cover every format the desktop renderer samples: BC1–BC7 and BC6H.
 - **M9 comes before M4,** because the error metric is the encoder's inner loop. It should be
   settled before that loop is vectorized.
-- **M4 comes before M10,** because rate-distortion optimization multiplies encoding work. It should
-  build on fast kernels.
+- **M17 depends on settled output, not on CPU speed.** GPU kernels must reproduce the CPU path's
+  bytes (TD7), and M4 never changes bytes (PERF-2). So GPU work can start as soon as each output is
+  final:
+  - the mip generator's output was final at M1;
+  - the encoders' output becomes final only after M9 changes their default error metric. Starting
+    GPU encoders earlier would mean redoing them.
+- **M4 measures the CPU and the GPU together,** and sets both sets of targets.
+- **M4 and GPU-3 come before M10,** because rate-distortion optimization multiplies encoding work. It
+  should build on fast kernels on both the CPU and the GPU.
 - **M11 and M12** add what makes textures look right in a modern renderer: specular anti-aliasing
   and image-based lighting.
 - **Source breadth comes next** (M5, M6, M14 and M15). JPEG and TGA come early, because they are
@@ -134,7 +153,7 @@ items (TOOL-1–TOOL-3) grow alongside them.
 - **M16's provenance item (SCALE-3)** may be pulled forward when DynamisAssetPipeline integration
   (X1) begins.
 
-The desktop AAA set (M1–M4 and M9–M12) ends with release 1.0.0 (TD6).
+The desktop AAA set (M1–M4, M9–M12 and M17) ends with release 1.0.0 (TD6).
 
 ---
 
@@ -239,7 +258,8 @@ The desktop AAA set (M1–M4 and M9–M12) ends with release 1.0.0 (TD6).
 ## M4. Speed
 
 **PERF-1.** Use TOOL-3 to profile every encoder level and the mip and decode paths. The report says
-where time goes before anything is optimized.
+where time goes before anything is optimized. It also includes the M17 GPU paths that have landed,
+so the CPU and GPU targets are set from one measurement.
 
 **PERF-2. Vector API kernels** for the paths that dominate: endpoint fitting, index selection, error
 evaluation, mip filtering and colour conversion.
@@ -479,6 +499,67 @@ library stays lean.
 **SCALE-4. Fuzzing.** Jazzer coverage for every decoder (TOOL-3) runs nightly. Each finding gets a
 regression fixture.
 
+## M17. GPU acceleration through DynamisGPU
+
+The work happens in the DynamisGPU repository, run by a DynamisGPU session in parallel with this
+roadmap, and is coordinated with DynamisGPU's roadmap. That roadmap already lists "texture upload and
+streaming hooks for DynamisTexture".
+- **Timing:**
+  - GPU-1 and GPU-2 start when M1 closes;
+  - GPU-3 starts when M9 closes;
+  - GPU-4 follows GPU-3.
+- **Briefs:** this roadmap's reviewer writes each GPU item's brief, covering the CPU reference,
+  corpus and acceptance checks, as an input to DynamisGPU's own work order.
+- **Releases:** the connector ships in DynamisGPU's releases.
+
+DynamisTexture supplies:
+- the CPU reference;
+- the formats and settings identities;
+- the conformance corpus.
+
+**GPU-1. Connector and conformance harness (TD7).**
+- Add a `dynamis-gpu-texture` module that depends on `dynamis-gpu-api` and `dynamis-texture`.
+- Every kernel has a conformance test: GPU output is byte-identical to DynamisTexture's CPU output
+  on the TOOL-1 corpus and on synthetic edge cases.
+- These run in DynamisGPU's existing CI lanes: native Metal and MoltenVK on the Apple runner, and
+  Vulkan on lavapipe.
+- **Acceptance:** the harness fails on any one-byte difference, which is shown by a planted
+  mismatch.
+
+**GPU-2. Mip generation on the GPU.**
+- `BOX` and `KAISER`, every edge mode, alpha weighting, coverage preservation and normal
+  renormalization.
+- Use tables instead of device transcendentals wherever a result reaches output bytes, for example
+  the sRGB conversions.
+- **Acceptance:**
+  - byte-identical to `MipGenerator`;
+  - at least 50% of the device's measured memory bandwidth for 4K and larger sources.
+
+**GPU-3. Block encoding on the GPU:** BC1–BC5 and BC7 at every quality level, then BC6H with M3's
+encoder.
+- **Acceptance:**
+  - byte-identical to the CPU encoder at the same settings;
+  - throughput targets as in [Performance targets](#performance-targets).
+
+  A kernel that cannot be exact follows TD7's separate-identity rule, and the PR says why.
+
+**GPU-4. A pipeline that stays on the device.**
+- Upload the decoded source once, then generate mips and encode on the GPU. Read back the blocks for
+  KTX2, or hand them straight to DynamisGPU residency for runtime use.
+- A batch API overlaps transfers with compute when cooking many textures.
+- **Acceptance:** end-to-end cooks of the corpus are byte-identical to the CPU cooker, with the
+  timing breakdown (upload, compute, readback) reported.
+
+**GPU-5. Later GPU paths,** each added with its milestone and only where it pays, measured against
+the CPU path:
+- the rate-distortion search (M10);
+- GGX prefiltering and spherical-harmonic irradiance (M12), a natural fit for the GPU;
+- FLIP and MS-SSIM evaluation (M9, TOOL-2);
+- ASTC (M7).
+
+Runtime encoding, such as compressing runtime virtual-texture tiles every frame, is added when the
+renderer rewrite asks for it.
+
 ## Performance targets
 
 These are provisional until the M1 report (T2) gives the first measured baseline. Measure on the M4
@@ -499,6 +580,8 @@ reference's time at equal or better quality, on one thread unless stated.
 | RDO size vs bc7enc_rdo `-z` | — | ≤ 1.05× at the same quality loss | M10 |
 | Peak mip memory | ~2.4× the float base | ≤ 1.5× | M4 |
 | Largest source | Limited by memory | 32K×32K out of core under `-Xmx1g` | M16 |
+| GPU block encoding vs all-core CPU (M4 Max) | — | ≥ 5× throughput for 2K and larger sources, with identical bytes | M17 |
+| GPU mip generation | — | ≥ 50% of the device's memory bandwidth | M17 |
 | Quality guards | BC7 PSNR guards from M1 | Equal or better throughout | All |
 | Determinism | Identical at any thread count | Identical at any thread count | All |
 
@@ -508,7 +591,7 @@ reference's time at equal or better quality, on one thread unless stated.
 |---|---|---|---|
 | X1 | Texture cooking in DynamisAssetPipeline | After restructure Phase 12 merges | Reuse Phase 12's incremental cook stamp and manifest content digest, with `CookSettings.identity()`, `COOK_VERSION` and SCALE-3's provenance. The work happens in DynamisAssetPipeline, coordinated with the restructure session. |
 | X2 | glTF image references | After restructure Phase 13 releases DynamisGltf 1.0.0 | DynamisGltf finds the images and DynamisTexture decodes them from a `ByteBuffer`. Each glTF slot maps to a MAT-5 preset. |
-| X3 | GPU-accelerated encoding | Held (O5) | It would use DynamisGPU's compute API and never copy it, but it needs the owner conversation first. |
+| X3 | GPU acceleration | M17 as a parallel track: GPU-1 and GPU-2 after M1, GPU-3 after M9, all after DynamisGPU 2.0.0 | Built in DynamisGPU's `dynamis-gpu-texture` connector, using its compute API and never copying it (O5, TD7). Coordinate the module and its CI lanes with DynamisGPU's roadmap. |
 | X4 | BOM | When 0.1.0 is published | Tell the owner, so restructure Phase 16 adds DynamisTexture to `dynamis-bom` and its layering check (Layer 2). |
 | X5 | Environment maps for DynamisSky | M12 | Agree on the prefiltered cubemap layout and the spherical-harmonic coefficient order with DynamisSky before ENV-4 merges (TD5). |
 
@@ -519,7 +602,7 @@ reference's time at equal or better quality, on one thread unless stated.
   - virtual-texture tiles (SCALE-1 prepares tiled processing, but the page format waits);
   - each material slot's final format (we ship defaults and presets);
   - runtime transcoding, such as Basis Universal and UASTC.
-- GPU encoding until the O5 conversation.
+- GPU paths outside DynamisGPU (O5).
 - Shading, material models and runtime image-based lighting, which belong to the renderer.
 - Asset orchestration and cook scheduling, which belong to DynamisAssetPipeline.
 - Texture authoring and painting, which are DCC tools' job.
@@ -547,6 +630,7 @@ reference's time at equal or better quality, on one thread unless stated.
 | Environment prefiltering | Brute-force Monte Carlo in Java, and Filament's `cmgen` | M12 |
 | TIFF | ImageIO's TIFF plugin, with libtiff's tools | M14 |
 | ICC transforms | LittleCMS `transicc` | M15 |
+| GPU kernels | Byte-identical to DynamisTexture's CPU path on native Metal, MoltenVK and lavapipe | M17 |
 
 Record every fixture's source, license and SHA-256. A fixture whose license forbids committing it is
 supplied at test time and reported as a skipped test when absent.
@@ -565,12 +649,13 @@ Q1, on a reference decoder for EXR, is settled by O3: OpenEXR's own tools verify
 
 | Milestone | Work order | Release | State |
 |---|---|---|---|
-| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | Phases 0–3 merged; Phase 4 in progress |
+| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | Phases 0–4 merged. Phase 5 resumed after the T-G1 stop ([chunk 3 review](dynamistexture-m1-chunk3-review.md)). |
 | M2. Every LDR slot | | 0.2.0 | Not started |
 | M3. HDR | | 0.3.0 | Not started |
 | M9. Perceptual quality | | 0.4.0 | Not started |
 | M4. Speed | | 0.5.0 | Not started |
 | M10. RDO and supercompression | | 0.6.0 | Not started |
 | M11. Material cooking | | 0.7.0 | Not started |
-| M12. Environment maps and shapes | | 1.0.0 | Not started |
+| M12. Environment maps and shapes | | 1.0.0, once M17 is complete | Not started |
+| M17. GPU acceleration (parallel, in DynamisGPU) | DynamisGPU's | DynamisGPU releases | GPU-1 and GPU-2 start after M1 |
 | M5, M6, M13, M14, M15, M7, M8, M16 | | 1.x | Not started |

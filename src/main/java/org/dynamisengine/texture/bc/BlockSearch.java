@@ -8,12 +8,12 @@ final class BlockSearch {
   private static final int[][][] MASKS = partitionMasks();
   private static final int[][] SOLID = solidCodes();
   final int[][] rgba = new int[16][4];
-  private final PlaneFit plane = new PlaneFit();
+  private final PlaneFit plane;
   private final BlockBits bits = new BlockBits();
   private final int[][] endpoints = new int[6][4];
   private final int[][] index = new int[2][16];
   private final double[][] ranks = new double[4][64];
-  private final int[] shortlist = new int[8];
+  private final int[] shortlist;
   private final int[][] sums = new int[64][4];
   private final Bc7Settings.Quality quality;
   private int valid;
@@ -21,8 +21,13 @@ final class BlockSearch {
   private boolean opaque;
   private int best;
 
-  BlockSearch(Bc7Settings.Quality quality) {
-    this.quality = quality;
+  private final boolean unusedAlpha;
+
+  BlockSearch(Bc7Settings settings) {
+    quality = settings.quality();
+    shortlist = new int[quality.partitions];
+    unusedAlpha = settings.alphaPolicy() == Bc7Settings.AlphaPolicy.NONE;
+    plane = new PlaneFit(unusedAlpha);
   }
 
   private static int[][][] partitionMasks() {
@@ -52,6 +57,13 @@ final class BlockSearch {
   }
 
   void encode(int mask, MemorySegment output, long offset) {
+    if (encodeModes(mask, output, offset, 0, 7) == Integer.MAX_VALUE) {
+      throw new IllegalStateException("no feasible BC7 fit");
+    }
+  }
+
+  // The comparison oracle restricts this same production search to the reference block's mode.
+  int encodeModes(int mask, MemorySegment output, long offset, int firstMode, int lastMode) {
     valid = mask;
     opaque = true;
     binary = true;
@@ -62,12 +74,16 @@ final class BlockSearch {
       binary = binary && (pixel[3] == 0 || pixel[3] == 255);
       solid = solid && Arrays.equals(pixel, rgba[0]);
     }
-    if (solid) {
+    if (unusedAlpha && !opaque) {
+      throw new IllegalArgumentException("NONE requires alpha 255 in every source texel");
+    }
+    if (solid && firstMode <= 5 && lastMode >= 5) {
+      best = 0;
       writeSolid();
     } else {
       best = Integer.MAX_VALUE;
       rankPartitions();
-      for (int mode = opaque ? 0 : 4; mode < 8 && best > 0; mode++) {
+      for (int mode = Math.max(firstMode, opaque ? 0 : 4); mode <= lastMode && best > 0; mode++) {
         int subsets = Bc7Format.SUBSETS[mode];
         int trials = select(mode);
         for (int t = 0; t < trials; t++) {
@@ -84,11 +100,11 @@ final class BlockSearch {
           }
         }
       }
-      if (best == Integer.MAX_VALUE) {
-        throw new IllegalStateException("no feasible BC7 fit");
-      }
     }
-    bits.writeTo(output, offset);
+    if (best != Integer.MAX_VALUE) {
+      bits.writeTo(output, offset);
+    }
+    return best;
   }
 
   private void writeSolid() {

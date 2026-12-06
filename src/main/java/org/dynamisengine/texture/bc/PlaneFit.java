@@ -20,11 +20,19 @@ final class PlaneFit {
   private final int[] code0 = new int[4];
   private final int[] code1 = new int[4];
   private final int[] trial = new int[16];
+  private final boolean unusedAlpha;
+  private final int[] minimum = new int[4];
+  private final int[] maximum = new int[4];
+  private int span;
   private int count;
   private int channels;
   private int exact;
   private int minAlpha;
   private int maxAlpha;
+
+  PlaneFit(boolean unusedAlpha) {
+    this.unusedAlpha = unusedAlpha;
+  }
 
   private static int[][][] quantization() {
     // [effective precision][0=free, 1=even, 2=odd][target byte] -> endpoint code.
@@ -50,6 +58,7 @@ final class PlaneFit {
       int mode, boolean binary) {
     count = 0;
     channels = dimensions;
+    span = 0;
     exact = -1;
     minAlpha = 255;
     maxAlpha = 0;
@@ -69,16 +78,23 @@ final class PlaneFit {
       precision[c] = (stored == 3 ? Bc7Format.ALPHA_BITS[mode] : Bc7Format.RGB_BITS[mode])
           + (Bc7Format.pbits(mode) ? 1 : 0);
       int sum = 0;
+      int lo = 255;
+      int hi = 0;
       for (int i = 0; i < count; i++) {
         int v = rgba[texels[i]][source];
         points[i][c] = v;
         sum += v;
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
         if (binary && source == 3) {
           exact = c;
           minAlpha = Math.min(v, minAlpha);
           maxAlpha = Math.max(v, maxAlpha);
         }
       }
+      minimum[c] = lo;
+      maximum[c] = hi;
+      span = Math.max(span, hi - lo);
       mean[c] = count == 0 ? 0 : (double) sum / count;
     }
   }
@@ -103,16 +119,57 @@ final class PlaneFit {
         int error = assign(bits, best);
         if (error < best) {
           best = error;
-          System.arraycopy(code0, 0, low, 0, channels);
-          System.arraycopy(code1, 0, high, 0, channels);
-          for (int i = 0; i < count; i++) {
-            indices[texels[i]] = trial[i];
-          }
+          save();
         }
       }
       if (best == 0 || best == previous || step + 1 == iterations || !refine(bits)) {
         break;
       }
+    }
+    if (iterations > 2 && (mode == 4 || mode == 5) && best > 0
+        && span <= InteriorPalette.MAX_SPAN) {
+      best = fitInterior(bits, best);
+    }
+    return best;
+  }
+
+  private void save() {
+    System.arraycopy(code0, 0, low, 0, channels);
+    System.arraycopy(code1, 0, high, 0, channels);
+    for (int i = 0; i < count; i++) {
+      indices[texels[i]] = trial[i];
+    }
+  }
+
+  private int scoreCodes(int bits, int best) {
+    for (int c = 0; c < channels; c++) {
+      fillChannel(bits, c);
+    }
+    int error = assign(bits, best);
+    if (error < best) {
+      save();
+      return error;
+    }
+    return best;
+  }
+
+  private int fitInterior(int bits, int best) {
+    // A cluster narrower than the endpoint grid can fit between the two endpoints.
+    // First place its centroid at an interior palette entry.
+    for (int j = 1; j < (1 << (bits - 1)) && best > 0; j++) {
+      for (int c = 0; c < channels; c++) {
+        int pair = InteriorPalette.center(precision[c], bits, j, (int) (mean[c] + 0.5));
+        code0[c] = pair >>> 8;
+        code1[c] = pair & 255;
+      }
+      best = scoreCodes(bits, best);
+    }
+    if (channels == 1 && span > 0 && best > 0) {
+      // Place the observed range on each pair of selector positions, including interior pairs.
+      int pair = InteriorPalette.range(precision[0], bits, minimum[0], maximum[0]);
+      code0[0] = pair >>> 8;
+      code1[0] = pair & 255;
+      best = scoreCodes(bits, best);
     }
     return best;
   }
@@ -186,16 +243,20 @@ final class PlaneFit {
   }
 
   private void buildPalette(int bits, int parity0, int parity1) {
-    int[] weights = Bc7Format.WEIGHTS[bits];
     for (int c = 0; c < channels; c++) {
       int depth = precision[c];
       code0[c] = QUANTIZED[depth][parity0][Math.clamp((int) (start[c] + 0.5), 0, 255)];
       code1[c] = QUANTIZED[depth][parity1][Math.clamp((int) (end[c] + 0.5), 0, 255)];
-      int a = Bc7Format.expand(code0[c], depth);
-      int b = Bc7Format.expand(code1[c], depth);
-      for (int j = 0; j < weights.length; j++) {
-        palette[j][c] = Bc7Format.mix(a, b, weights[j]);
-      }
+      fillChannel(bits, c);
+    }
+  }
+
+  private void fillChannel(int bits, int c) {
+    int[] weights = Bc7Format.WEIGHTS[bits];
+    int a = Bc7Format.expand(code0[c], precision[c]);
+    int b = Bc7Format.expand(code1[c], precision[c]);
+    for (int j = 0; j < weights.length; j++) {
+      palette[j][c] = Bc7Format.mix(a, b, weights[j]);
     }
   }
 
@@ -206,12 +267,12 @@ final class PlaneFit {
       int[] point = points[i];
       for (int j = 0; j < (1 << bits); j++) {
         int[] entry = palette[j];
-        if (exact >= 0 && point[exact] != entry[exact]) {
+        if (exact >= 0 && (unusedAlpha ? entry[exact] < 254 : point[exact] != entry[exact])) {
           continue;
         }
         int error = 0;
         for (int c = 0; c < channels; c++) {
-          int d = point[c] - entry[c];
+          int d = unusedAlpha && c == exact ? 0 : point[c] - entry[c];
           error += d * d;
         }
         if (error < nearest) {

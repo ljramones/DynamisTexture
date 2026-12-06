@@ -27,13 +27,28 @@ public final class Bc7Compare {
     Path root = Path.of(System.getProperty("user.home"), ".cache", "dynamis-texture",
         "bc7enc_rdo", REVISION);
     Path source = root.resolve("source");
-    Path build = root.resolve(ispc ? "ispc" : "cpp");
-    Files.createDirectories(build);
+    Files.createDirectories(root);
     if (!Files.exists(source)) {
       run(root, "git", "clone", "--no-checkout", URL, source.toString());
     }
     run(source, "git", "checkout", "--detach", REVISION);
     run(source, "git", "diff", "--exit-code", "HEAD");
+    if (ispc && System.getProperty("os.arch").equals("aarch64")
+        && System.getProperty("os.name").equals("Mac OS X")) {
+      for (String target : java.util.List.of("neon-i32x4", "neon-i32x8")) {
+        Path build = Files.createDirectories(root.resolve(target));
+        run(build, "ispc", source.resolve("bc7e.ispc").toString(), "--arch=aarch64",
+            "--target=" + target, "-O2", "--opt=fast-math", "--opt=disable-assertions",
+            "-o", build.resolve("bc7e.o").toString(), "-h", build.resolve("bc7e_ispc.h").toString());
+        configure(root, source, build, false, true);
+      }
+      return;
+    }
+    configure(root, source, Files.createDirectories(root.resolve(ispc ? "ispc" : "cpp")), ispc, false);
+  }
+
+  private static void configure(Path root, Path source, Path build, boolean ispc, boolean neon)
+      throws Exception {
     var configure = new java.util.ArrayList<>(java.util.List.of("cmake", "-S", source.toString(), "-B", build.toString(),
         "-G", "Unix Makefiles", "-DCMAKE_BUILD_TYPE=Release",
         "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DSUPPORT_BC7E=" + (ispc ? "TRUE" : "FALSE")));
@@ -41,9 +56,15 @@ public final class Bc7Compare {
       configure.add("-DCMAKE_CXX_FLAGS=-include cstdint");
       configure.add("-DCMAKE_EXE_LINKER_FLAGS=-no-pie");
     }
+    if (neon) {
+      // Retain upstream's executable target, source list and release flags. Supply the
+      // matching feature define and generated object externally to bypass its x86-only ISPC rule.
+      configure.add("-DCMAKE_CXX_FLAGS=-DSUPPORT_BC7E=1 -I\"" + build + "\"");
+      configure.add("-DCMAKE_EXE_LINKER_FLAGS=\"" + build.resolve("bc7e.o") + "\"");
+    }
     run(root, configure.toArray(String[]::new));
-    run(build, "make", "-j" + Runtime.getRuntime().availableProcessors());
-    System.out.println("Built " + build.resolve("bc7enc") + " SUPPORT_BC7E=" + ispc);
+    run(build, "make", "VERBOSE=1", "-j" + Runtime.getRuntime().availableProcessors());
+    System.out.println("Built " + build.resolve("bc7enc") + " SUPPORT_BC7E=" + (ispc || neon));
   }
 
   private static void run(Path directory, String... command) throws Exception {
