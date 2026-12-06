@@ -3,6 +3,8 @@
 - [Project overview](../README.md) and [contributor guide](../AGENTS.md)
 - [Planning and review conventions](../CLAUDE.md)
 - [Charter](charter.md) and [milestone roadmap](dynamistexture-roadmap.md)
+- [M2 work order, decisions and phase status](dynamistexture-m2-work-order.md)
+- [DynamisGPU brief for the texture connector and mip generation](dynamistexture-gpu-1-2-brief.md)
 - [M1 work order, decisions and phase status](dynamistexture-m1-work-order.md)
 - [M1 chunk 1 review and Phase 1b acceptance checks](dynamistexture-m1-chunk1-review.md)
 - [M1 chunk 2 review of mipmaps and KTX2](dynamistexture-m1-chunk2-review.md)
