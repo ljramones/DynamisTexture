@@ -6,7 +6,7 @@ import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
 
-/** Conversion from linear working levels to packed eight-bit RGBA. */
+/** Conversion from linear Q24 levels to packed eight-bit R, RG and RGBA surfaces. */
 public final class Quantize {
   private Quantize() {}
 

@@ -61,6 +61,23 @@ class MaterialSlotTest {
     }
   }
 
+  @Test void bc1ColourMipmapsRoundTheFilteredBinaryMaskAtOneHalf() throws TextureFormatException {
+    byte[] rgba = new byte[16];
+    rgba[15] = (byte) 255;
+    var source = new Image(4, 1, PixelFormat.RGBA8_UNORM, ColorSpace.LINEAR, 16,
+        MemorySegment.ofArray(rgba));
+    var config = new CookSettings(CookSettings.Usage.COLOR, CookSettings.Format.BC1,
+        BlockQuality.FAST, MipSettings.Filter.BOX, MipSettings.EdgeMode.CLAMP, 0.9, true, 1);
+    var texture = TextureCooker.cook(new DecodedImage(source, null), config);
+    var format = texture.knownFormat().orElseThrow();
+    assertEquals(VkFormat.BC1_RGBA_UNORM_BLOCK, format);
+    var half = BlockDecoder.decode(format, texture.levels().get(1), 2, 1).pixels();
+    assertEquals(0, half.get(ValueLayout.JAVA_BYTE, 3));
+    assertEquals(255, half.get(ValueLayout.JAVA_BYTE, 7) & 255);
+    var quarter = BlockDecoder.decode(format, texture.levels().get(2), 1, 1).pixels();
+    assertEquals(0, quarter.get(ValueLayout.JAVA_BYTE, 3));
+  }
+
   @Test void scalarAndRgQuantizationUsesTheFirstChannelsAndSignedTies() {
     try (var arena = Arena.ofConfined()) {
       var pixels = arena.allocate(80, 4);
