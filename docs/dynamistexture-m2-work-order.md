@@ -412,7 +412,7 @@ As M1's Phase 6, with these changes:
 
 | Phase | Items | PR | Merge commit | Notes |
 |---|---|---|---|---|
-| 1 | A1–A3, D1–D4, T1 | | | |
+| 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | [Merge record](https://github.com/ljramones/DynamisTexture/pull/11#event-merged) | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
 | 2 | T2, E1, E2, G2 | | | |
 | 3 | E3, E4, G1, G3 | | | |
 | 4 | MA1–MA6 | | | |

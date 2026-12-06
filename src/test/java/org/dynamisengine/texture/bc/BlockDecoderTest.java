@@ -55,7 +55,7 @@ class BlockDecoderTest {
   private static void assertRow(byte[] actual, int[][] expected) {
     for (int i = 0; i < 16; i++) {
       for (int c = 0; c < 4; c++) {
-        assertEquals(expected[i % 4][c], actual[4 * i +c] & 255);
+        assertEquals(expected[i % 4][c], actual[4 * i + c] & 255);
       }
     }
   }
