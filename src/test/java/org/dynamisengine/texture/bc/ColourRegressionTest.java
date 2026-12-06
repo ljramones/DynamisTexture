@@ -36,6 +36,10 @@ class ColourRegressionTest {
     }
     var policy = cutout ? AlphaPolicy.PRESERVE : AlphaPolicy.NONE;
     var encoded = BlockEncoder.encode(src, format, new BlockSettings(quality, policy, 1));
+    for (int workers : new int[]{2, 8, Runtime.getRuntime().availableProcessors()}) {
+      var parallel = BlockEncoder.encode(src, format, new BlockSettings(quality, policy, workers));
+      assertEquals(-1L, encoded.mismatch(parallel), "workers=" + workers);
+    }
     var vk = BlockEncoder.vkFormat(format, src, policy);
     var decoded = BlockDecoder.decode(vk, encoded, src.width(), src.height()).pixels().toArray(ValueLayout.JAVA_BYTE);
     long squared = 0;
