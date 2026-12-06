@@ -2,8 +2,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import org.dynamisengine.texture.bc.Bc7Encoder;
-import org.dynamisengine.texture.bc.Bc7Settings;
+import org.dynamisengine.texture.bc.AlphaPolicy;
+import org.dynamisengine.texture.bc.BlockEncoder;
+import org.dynamisengine.texture.bc.BlockFormat;
+import org.dynamisengine.texture.bc.BlockQuality;
+import org.dynamisengine.texture.bc.BlockSettings;
 
 /** Encodes base levels in one JVM. The quality gate collects no timings. */
 public final class JavaRuns {
@@ -14,9 +17,9 @@ public final class JavaRuns {
     var corpus = Corpus.verify(Path.of(args[0]), Path.of(args[1]));
     Path dest = Files.createDirectories(Path.of(args[2]));
     var qualities = switch (args[3]) {
-      case "time" -> List.of(Bc7Settings.Quality.values());
-      case "lower-time" -> List.of(Bc7Settings.Quality.FAST, Bc7Settings.Quality.BALANCED);
-      case "best-time", "gate" -> List.of(Bc7Settings.Quality.BEST);
+      case "time" -> List.of(BlockQuality.values());
+      case "lower-time" -> List.of(BlockQuality.FAST, BlockQuality.BALANCED);
+      case "best-time", "gate" -> List.of(BlockQuality.BEST);
       default -> throw new IllegalArgumentException("expected gate, time, best-time or lower-time");
     };
     boolean timed = !args[3].equals("gate");
@@ -32,8 +35,8 @@ public final class JavaRuns {
       byte[] source = CorpusImage.pixels(entry.path());
       var img = CorpusImage.image(source);
       for (var quality : qualities) {
-        var settings = new Bc7Settings(quality, entry.alpha() ? Bc7Settings.AlphaPolicy.PRESERVE
-            : Bc7Settings.AlphaPolicy.NONE, threads);
+        var settings = new BlockSettings(quality, entry.alpha() ? AlphaPolicy.PRESERVE
+            : AlphaPolicy.NONE, threads);
         String name = entry.name() + "-java-" + quality + "-" + args[4];
         System.out.println("Encoding " + name);
         if (timed) {
@@ -43,7 +46,7 @@ public final class JavaRuns {
         byte[] blocks = null;
         for (int i = timed ? -3 : 6; i < 7; i++) {
           long start = timed ? System.nanoTime() : 0;
-          var encoded = Bc7Encoder.encode(img, settings);
+          var encoded = BlockEncoder.encode(img, BlockFormat.BC7, settings);
           if (timed && i >= 0) {
             samples[i] = System.nanoTime() - start;
           }

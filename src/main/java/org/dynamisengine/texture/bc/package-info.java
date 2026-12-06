@@ -1,2 +1,2 @@
-/** Scalar BC7 encoding and decoding in the image's stored colour space. */
+/** Block compression settings, scalar encoders and decoders for stored texture components. */
 package org.dynamisengine.texture.bc;

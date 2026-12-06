@@ -7,13 +7,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
-import org.dynamisengine.texture.bc.Bc7Decoder;
+import org.dynamisengine.texture.bc.BlockDecoder;
 import org.dynamisengine.texture.decode.DecodeOptions;
 import org.dynamisengine.texture.decode.ImageDecoders;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.DecodeLimits;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
+import org.dynamisengine.texture.ktx2.VkFormat;
 
 /** Raw stored bytes used by the comparison, including RGB underneath zero alpha. */
 final class CorpusImage {
@@ -53,7 +54,7 @@ final class CorpusImage {
   }
 
   static byte[] decode(byte[] blocks) throws Exception {
-    return Bc7Decoder.decode(MemorySegment.ofArray(blocks), SIZE, SIZE, ColorSpace.LINEAR)
+    return BlockDecoder.decode(VkFormat.BC7_UNORM_BLOCK, MemorySegment.ofArray(blocks), SIZE, SIZE)
         .pixels().toArray(BYTE);
   }
 

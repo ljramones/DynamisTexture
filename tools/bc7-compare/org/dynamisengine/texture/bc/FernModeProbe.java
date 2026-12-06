@@ -2,11 +2,13 @@ package org.dynamisengine.texture.bc;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
+import org.dynamisengine.texture.ktx2.VkFormat;
 
 /** Diagnostic in the encoder package, compiled only into the comparison tool's class path. */
 public final class FernModeProbe {
   public static void measure(byte[] source, byte[] reference) throws Exception {
-    var search = new BlockSearch(new Bc7Settings(Bc7Settings.Quality.BEST, 1));
+    var search = new BlockSearch(new BlockSettings(BlockQuality.BEST, 1));
+    int[][] pixels = new int[16][4];
     long[][] totals = new long[8][9];
     byte[] trial = new byte[16];
     var block = MemorySegment.ofArray(trial);
@@ -21,19 +23,19 @@ public final class FernModeProbe {
       for (int i = 0; i < 16; i++) {
         int pixel = (4 * (b / 512) + i / 4) * 2048 + 4 * (b % 512) + i % 4;
         for (int c = 0; c < 4; c++) {
-          search.rgba[i][c] = source[4 * pixel + c] & 255;
+          pixels[i][c] = source[4 * pixel + c] & 255;
         }
       }
-      byte[] external = Bc7Decoder.decodeBlock(refs.asSlice(16L * b, 16));
-      int refError = squared(search.rgba, external, false);
+      byte[] external = BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, refs.asSlice(16L * b, 16));
+      int refError = squared(pixels, external, false);
       row[1] += refError;
-      row[2] += squared(search.rgba, external, true) == Integer.MAX_VALUE ? 1 : 0;
-      int fitted = search.encodeModes(65535, block, 0, mode, mode);
+      row[2] += squared(pixels, external, true) == Integer.MAX_VALUE ? 1 : 0;
+      int fitted = search.encodeModes(pixels, 65535, block, 0, mode, mode);
       if (fitted == Integer.MAX_VALUE) {
         row[3]++;
         continue;
       }
-      if (squared(search.rgba, Bc7Decoder.decodeBlock(block), true) != fitted) {
+      if (squared(pixels, BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, block), true) != fitted) {
         throw new AssertionError("packed error disagrees with fitted error in block " + b);
       }
       row[4] += fitted;
@@ -42,7 +44,7 @@ public final class FernModeProbe {
       }
       if (row[5] < 3 && Boolean.getBoolean("dynamis.texture.oracle.examples")) {
         System.err.println("block " + b + " mode " + mode + " ref " + refError + " java " + fitted
-            + " source " + Arrays.deepToString(search.rgba) + " ref block "
+            + " source " + Arrays.deepToString(pixels) + " ref block "
             + java.util.HexFormat.of().formatHex(reference, b * 16, b * 16 + 16)
             + " java block " + java.util.HexFormat.of().formatHex(trial));
       }
@@ -61,7 +63,7 @@ public final class FernModeProbe {
             int q = original + delta;
             if (q >= 0 && q < (1 << precision)) {
               set(trial, start, precision, q);
-              best = Math.min(best, squared(search.rgba, Bc7Decoder.decodeBlock(block), true));
+              best = Math.min(best, squared(pixels, BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, block), true));
             }
           }
           set(trial, start, precision, original);

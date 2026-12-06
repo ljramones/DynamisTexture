@@ -4,10 +4,10 @@ import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 
 /** Deterministic partition ranking and per-block rate-fixed mode selection. */
-final class BlockSearch {
+final class BlockSearch implements BlockDriver.Worker {
   private static final int[][][] MASKS = partitionMasks();
   private static final int[][] SOLID = solidCodes();
-  final int[][] rgba = new int[16][4];
+  private int[][] rgba;
   private final PlaneFit plane;
   private final BlockBits bits = new BlockBits();
   private final int[][] endpoints = new int[6][4];
@@ -15,7 +15,7 @@ final class BlockSearch {
   private final double[][] ranks = new double[4][64];
   private final int[] shortlist;
   private final int[][] sums = new int[64][4];
-  private final Bc7Settings.Quality quality;
+  private final BlockQuality quality;
   private int valid;
   private boolean binary;
   private boolean opaque;
@@ -23,10 +23,10 @@ final class BlockSearch {
 
   private final boolean unusedAlpha;
 
-  BlockSearch(Bc7Settings settings) {
+  BlockSearch(BlockSettings settings) {
     quality = settings.quality();
     shortlist = new int[quality.partitions];
-    unusedAlpha = settings.alphaPolicy() == Bc7Settings.AlphaPolicy.NONE;
+    unusedAlpha = settings.alphaPolicy() == AlphaPolicy.NONE;
     plane = new PlaneFit(unusedAlpha);
   }
 
@@ -56,14 +56,17 @@ final class BlockSearch {
     return codes;
   }
 
-  void encode(int mask, MemorySegment output, long offset) {
-    if (encodeModes(mask, output, offset, 0, 7) == Integer.MAX_VALUE) {
+  @Override
+  public void encode(int[][] pixels, int mask, MemorySegment output, long offset) {
+    if (encodeModes(pixels, mask, output, offset, 0, 7) == Integer.MAX_VALUE) {
       throw new IllegalStateException("no feasible BC7 fit");
     }
   }
 
   // The comparison oracle restricts this same production search to the reference block's mode.
-  int encodeModes(int mask, MemorySegment output, long offset, int firstMode, int lastMode) {
+  int encodeModes(int[][] pixels, int mask, MemorySegment output, long offset,
+      int firstMode, int lastMode) {
+    rgba = pixels;
     valid = mask;
     opaque = true;
     binary = true;

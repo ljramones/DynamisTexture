@@ -31,10 +31,7 @@ final class KtxFixtures {
     int h = height;
     var levels = new ArrayList<MemorySegment>();
     while (true) {
-      int bytes = switch (format) {
-        case BC7_SRGB_BLOCK, BC7_UNORM_BLOCK -> ((w + 3) / 4) * ((h + 3) / 4) * 16;
-        default -> w * h * 4;
-      };
+      int bytes = format.compressed ? Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4) * format.blockBytes() : w * h * 4;
       byte[] data = new byte[bytes];
       for (int i = 0; i < bytes; i++) {
         data[i] = (byte) (i * 47 + levels.size());
