@@ -305,7 +305,8 @@ SNORM.
       Filter it with signed 64-bit accumulators. Between the passes, round back to the product's scale
       (bias 2¹³, shift 14). After the vertical pass, divide by the filtered alpha in 64 bits, with M1's
       rule for a nonzero divisor, then clamp. These are the only 64-bit paths for alpha weighting.
-      Everything else stays 32-bit;
+      Everything else stays 32-bit. **Amended by CR25:** P and its divisor use integer weights at a
+      finer scale than 2¹⁴: at least 2²², ideally 2²⁴, the largest the 64-bit width proof allows;
     - coverage uses a 24-step bisection over an integer scale, with integer counting;
     - normals use signed fixed point, an integer square root and rounded division, with (0, 0, 1) below
       a stated length.
@@ -336,6 +337,11 @@ SNORM.
 - Run it on the committed crops, generated edge cases (odd sizes, 1×N and N×1) and the corpus, for every
   filter, edge mode and usage.
 - Every quantized 8-bit value is within 1 of the oracle's.
+  - **Exception (CR25):** with alpha weighting, a texel whose oracle filtered alpha, taken before
+    coverage scaling, is below 1/510 stores alpha 0 at 8 bits. There, colour is a ratio of near-zero
+    sums, and no implementation defines it to within one code.
+  - For those texels, report how many there are and the largest colour difference, with no bound. Alpha
+    keeps the bound everywhere.
 - Under coverage preservation, each level's coverage matches the oracle's to within one texel. Report
   the largest alpha difference.
 - Report, for each combination, the share of values that differ.
