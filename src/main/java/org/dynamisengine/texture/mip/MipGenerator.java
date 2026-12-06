@@ -103,7 +103,7 @@ public final class MipGenerator {
     return new Image(w, h, PixelFormat.RGBA32_Q24, ColorSpace.LINEAR, w * 16L, pixels);
   }
 
-  private static void downsample(MemorySegment src, MipPlan.Level source, MipPlan.Level dest,
+  static void downsample(MemorySegment src, MipPlan.Level source, MipPlan.Level dest,
       MemorySegment output, boolean weighted, boolean normal, ForkJoinPool pool) {
     try (Arena scratch = Arena.ofShared()) {
       long count = (long) dest.width() * source.height();

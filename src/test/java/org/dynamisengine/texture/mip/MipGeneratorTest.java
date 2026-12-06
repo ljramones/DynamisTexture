@@ -289,12 +289,18 @@ class MipGeneratorTest {
   void parallelismDoesNotChangeAnySample(MipSettings.Filter filter) {
     Image src = floats(37, 64, (x, y, c) -> ((x*47+y*23+c*29)%121)/120.);
     try (var arena = Arena.ofConfined()) {
-      var one = MipGenerator.generate(src, settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 1), arena);
-      for (int workers : new int[] {2, 8}) {
-        var parallel = MipGenerator.generate(src,
-            settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), workers), arena);
-        for (int i = 0; i < one.levels().size(); i++) {
-          assertEquals(-1, one.levels().get(i).pixels().mismatch(parallel.levels().get(i).pixels()));
+      for (var policy : List.of(
+          settings(filter, MIRROR, true, false, OptionalDouble.of(0.5), 1),
+          settings(filter, WRAP, false, true, OptionalDouble.empty(), 1),
+          settings(filter, CLAMP, false, false, OptionalDouble.empty(), 1))) {
+        var one = MipGenerator.generate(src, policy, arena);
+        for (int workers : new int[] {2, 8}) {
+          var parallelPolicy = settings(filter, policy.edgeMode(), policy.alphaWeighted(),
+              policy.normalMap(), policy.alphaCoverageThreshold(), workers);
+          var parallel = MipGenerator.generate(src, parallelPolicy, arena);
+          for (int i = 0; i < one.levels().size(); i++) {
+            assertEquals(-1, one.levels().get(i).pixels().mismatch(parallel.levels().get(i).pixels()));
+          }
         }
       }
     }

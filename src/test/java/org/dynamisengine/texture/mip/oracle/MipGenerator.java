@@ -51,6 +51,12 @@ public final class MipGenerator {
   /** Captures signed vertical alpha and the conditioning of the real 2D footprint. */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator,
       java.util.List<Footprint> filteredAlpha) {
+    return generate(image, settings, allocator, filteredAlpha, null);
+  }
+
+  /** Also retains the unscaled oracle inputs used by the next filtering pass. */
+  public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator,
+      java.util.List<Footprint> filteredAlpha, java.util.List<Image> rawLevels) {
     int workers = Math.min(settings.parallelism(), Runtime.getRuntime().availableProcessors());
     try (Arena shared = Arena.ofShared();
         ForkJoinPool pool = workers > 1 ? new ForkJoinPool(workers) : null) {
@@ -59,6 +65,7 @@ public final class MipGenerator {
       int h = image.height();
       Image base = baseLevel(image, settings, allocator);
       levels.add(base);
+      if (rawLevels != null) rawLevels.add(base);
       MemorySegment previous = base.pixels();
       if (pool != null && (w > 1 || h > 1)) {
         // Workers must also support sources/destinations owned by a confined caller arena.
@@ -84,6 +91,14 @@ public final class MipGenerator {
             settings, pool, sums);
         var output = allocator.allocate(raw.byteSize(), 4);
         output.copyFrom(raw);
+        if (rawLevels != null) {
+          var snapshot = output;
+          if (settings.alphaCoverageThreshold().isPresent()) {
+            snapshot = allocator.allocate(raw.byteSize(), 4);
+            snapshot.copyFrom(raw);
+          }
+          rawLevels.add(level(dw, dh, snapshot));
+        }
         if (settings.alphaCoverageThreshold().isPresent()) {
           preserveCoverage(output, threshold, target);
         }

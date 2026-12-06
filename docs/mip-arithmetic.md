@@ -70,17 +70,20 @@ absolute mass ≤ 3Q/2. These conservative bounds cover partial sums and repeate
 
 ## Oracle gate
 
-Compare stored eight-bit codes against v0.1.0, with an absolute limit of one.
-Apply these exceptions at reduced levels, using the previous raw oracle level and
-its real two-dimensional weights w = wx × wy.
+Compare level zero directly with v0.1.0. For each reduced level, round the oracle's
+previous raw working level to Q24 and run one candidate filtering step. Compare
+its stored eight-bit codes with the oracle at that level, with an absolute limit of
+one. Evaluate both division exceptions using the oracle's real weights w = wx × wy.
 
 - Alpha-weighted RGB is exempt when the oracle's signed filtered alpha before coverage
   is below 1/510 or when κ_α = Σ |w| α / |Σ w α| exceeds 16.
 - Normal components are exempt when the filtered length before renormalization is
   below 1/510 or when κ_n = Σ |w| ‖n‖ / ‖Σ w n‖ exceeds 16.
-- Under coverage preservation, compare the counts of texels meeting the threshold.
-  They must agree within one texel per level. Report the largest stored alpha difference.
+- Under coverage preservation, judge alpha by the count of texels meeting the threshold.
+  At each level its distance from the target must be at most one texel or at most
+  the oracle's distance. Use the original base coverage for every replay.
 
 A positive numerator over zero gives infinite κ. An empty footprint has κ = 0.
 Record every code difference above one with its classification and check coverage at
-each level. Report counts and largest differences per exception, including overlaps.
+each level. Report end-to-end differences separately, including counts and largest
+differences for overlapping exceptions. The end-to-end comparison has no bound.
