@@ -119,7 +119,7 @@ final class IntegerPixels {
   }
 
   private static long sqrt(long n) {
-    long original = n;
+    final long original = n;
     assert n > 0;
     long root = 0;
     long bit = Long.highestOneBit(n);

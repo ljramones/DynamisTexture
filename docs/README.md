@@ -6,7 +6,7 @@
 - [M2 work order, decisions and phase status](dynamistexture-m2-work-order.md)
 - [M2 chunk 1 review of the block API, decoders and references](dynamistexture-m2-chunk1-review.md)
 - [M2 chunk 2 review of the BC1–BC5 encoders and quality gates](dynamistexture-m2-chunk2-review.md)
-- [M2 chunk 3 interim review of premultiplied mip arithmetic](dynamistexture-m2-chunk3-review.md)
+- [M2 chunk 3 interim review of mip arithmetic](dynamistexture-m2-chunk3-review.md) and [complete CR27 oracle matrix and counterexamples](benchmarks/mip-cr27-2026-12-06.md)
 - [Integer mip arithmetic and GPU-2 tables](mip-arithmetic.md) and [cook-version digests](cook-versions.md)
 - [DynamisGPU brief for the texture connector and mip generation](dynamistexture-gpu-1-2-brief.md)
 - [M1 work order, decisions and phase status](dynamistexture-m1-work-order.md)
