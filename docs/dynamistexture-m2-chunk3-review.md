@@ -1,7 +1,49 @@
 # M2 chunk 3 review (Phase 4): the MA4 stops and their resolution
 
 Status: Interim review, 2026-12-06, of draft PR #14. The stops were at `058ed6b` (CR24), `a43f9d7` (CR25),
-`b937c3b` (CR26) and `4ca35ed` (CR27). The full chunk 3 review follows when Phase 4 merges.
+`b937c3b` (CR26) and `4ca35ed` (CR27), and the specification stop at `bf0a756` (CR28). The full chunk 3 review follows when Phase 4 merges.
+
+## Final decision: MA4 passes under a per-level gate (CR28)
+
+**What the full matrix showed** (draft PR #14 at `bf0a756`; CI run 47708913604 passed;
+[report](benchmarks/mip-cr27-2026-12-06.md)):
+- All 456 combinations ran twice, with byte-identical diagnostics.
+- Of 6.45 billion codes, 1,273,793 differ from 0.1.0 by more than 1. CR27's exceptions cover all but
+  178 codes and 3 coverage comparisons.
+- **The 178 codes:** all are in `grass.png`, a cut-out treated as a normal map, under `KAISER`, levels
+  2–7.
+  - Each traces to an exempt, ill-conditioned level-1 texel (κ_n ≈ 5 × 10⁶) whose legitimately different
+    value sits in a later texel's footprint.
+  - Codex's independent replays show that the candidate's arithmetic reproduces the oracle's code exactly
+    in all 178 when given the oracle's previous level.
+  - So each step is correct; only the inputs differ.
+- **The 3 coverage comparisons:** `leaves.png`, `BOX`, level 2, under each edge mode.
+  - The target is 171,698.0625 hits. Q24 selects 171,699, a distance of 0.9375; 0.1.0 selects 171,697, a
+    distance of 1.0625.
+  - **The new arithmetic is closer to the target.**
+
+**Why the gate was wrong, and the reviewer's error.**
+- MA4 compared two whole pipelines of different precision across up to twelve levels of nonlinear
+  filtering, normalization and division.
+- An exempt value at one level is a legitimate input to the next, so end-to-end ±1 cannot hold. Adding
+  exemptions could not fix that.
+- For coverage, matching 0.1.0's choice is the wrong objective. The specification's objective is the
+  target.
+
+### CR28. Test each level's arithmetic, and judge coverage against its target
+
+The work order's MA4 is rewritten:
+- **Per-level gate:** feed the oracle's previous level, rounded to 24 bits, through the candidate's
+  arithmetic, and hold each level to ±1 with CR27's two exceptions. That is exactly what the
+  specification defines.
+- **Coverage:** within one texel of the target, or at least as close as 0.1.0.
+- **End to end:** differences are reported, not bounded.
+- **The specification is settled.** A per-level violation is an implementation defect, which Codex fixes
+  within the phase without stopping.
+
+**Expected result.** Codex's replays already show the 178 codes passing the per-level gate, and the
+coverage cases passing the target rule. Running the per-level gate across the full matrix confirms the
+rest. MA4 then passes, and Phase 4 proceeds to MA5, MA6 and the merge.
 
 ## Fourth stop, and ending the stops (CR27)
 

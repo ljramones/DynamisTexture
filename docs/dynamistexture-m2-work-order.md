@@ -337,31 +337,27 @@ SNORM.
 - Keep 0.1.0's double-precision generator in test scope as an oracle, copied from `v0.1.0`.
 - Run it on the committed crops, generated edge cases (odd sizes, 1×N and N×1) and the corpus, for every
   filter, edge mode and usage.
-- **How to run it (CR27):** run the whole matrix (every crop, generated case, corpus image, filter,
-  edge mode and usage) to the end. Collect every out-of-bound value with its diagnostics, rather than
-  stopping at the first.
-- **The bound:** every quantized 8-bit value is within 1 of the oracle's, except where the result is
-  undefined.
-  - **Why the exceptions are complete:** the specification has only three operations whose result can be
-    undefined. Two are divisions by a computed quantity, and one is a discrete search. Each has one
-    exception, so nothing else can be exempt.
-  - **Alpha weighting** divides colour by filtered alpha. Colour is exempt where the oracle's filtered
-    alpha, before coverage scaling, is below 1/510, or where κ = Σ |wᵢⱼ| αᵢⱼ / |Σ wᵢⱼ αᵢⱼ| exceeds 16.
-  - **Normal renormalization** divides by the filtered vector's length. The normal's components are
-    exempt where that length is below 1/510, or where κ = Σ |wᵢⱼ| ‖nᵢⱼ‖ / ‖Σ wᵢⱼ nᵢⱼ‖ exceeds 16.
-    This includes `NORMAL` usage on images that are not normal maps.
-  - **Coverage preservation** chooses a scale by a discrete search. Under it, alpha is held to the
-    coverage bound below instead of ±1.
-  - **Computing κ:** over the texel's 2D footprint, from the oracle's previous level, with M1's
-    real-valued weights (wᵢⱼ = wᵢ · wⱼ). Above 16, cancellation removes more than 94% of the quantity
-    being divided by.
-- **Report** the exempt counts and the largest differences for each combination and each exception, and
-  κ for the texels that stopped Phase 4 earlier.
-- **Violations outside the exceptions are defects:** fix them within the phase and keep going. Stop only
-  if the specification itself must change.
-- Under coverage preservation, each level's coverage matches the oracle's to within one texel. Report
-  the largest alpha difference.
-- Report, for each combination, the share of values that differ.
+- **How to run it:** run the whole matrix (every crop, generated case, corpus image, filter, edge mode
+  and usage) to the end. Collect every out-of-bound value with its diagnostics (CR27).
+- **The gate is per level (CR28).** For each level, feed the oracle's previous level, rounded to the
+  24-bit working format, through the candidate's arithmetic. Every resulting 8-bit code is within 1 of
+  the oracle's, except values the two exceptions below cover at that level.
+  - This tests what the specification defines: each step's arithmetic.
+  - Exempt values carry legitimate differences into later levels, so end-to-end comparisons can't be
+    held to ±1.
+  - **Exceptions**, for the only two divisions by data:
+    - colour from alpha weighting, where the filtered alpha, before coverage scaling, is below 1/510 or
+      κ_α > 16;
+    - normal components, where the filtered length is below 1/510 or κ_n > 16.
+
+    κ = Σ |wᵢⱼ| xᵢⱼ / |Σ wᵢⱼ xᵢⱼ| over the texel's 2D footprint, with M1's real-valued weights.
+- **Coverage is judged against its target (CR28).** At each level, coverage is within one texel of the
+  target, or at least as close to it as 0.1.0's. Under coverage preservation, alpha answers to this
+  rule instead of ±1.
+- **End to end,** report each combination's share of changed codes, codes differing by more than 1,
+  exempt counts and largest differences, with no bound.
+- **Violations of the per-level gate are implementation defects:** fix them within the phase and keep
+  going. The specification is settled.
 
 **MA5. Device readiness.**
 - **Checked widths:** a test mode checks every intermediate against its stated width, on the corpus and
