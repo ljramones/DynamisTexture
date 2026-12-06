@@ -300,7 +300,12 @@ SNORM.
     pass, because `KAISER` rings.
   - **M1's semantics, in integers:**
     - alpha weighting filters the premultiplied colour alongside alpha, then divides with rounding,
-      falling back to the unweighted colour where the filtered alpha is 0;
+      falling back to the unweighted colour where the filtered alpha is 0. **Amended by CR24:** the
+      premultiplied product C × A is kept exact (unsigned, below 2³²) and never rounded to 16 bits.
+      Filter it with signed 64-bit accumulators. Between the passes, round back to the product's scale
+      (bias 2¹³, shift 14). After the vertical pass, divide by the filtered alpha in 64 bits, with M1's
+      rule for a nonzero divisor, then clamp. These are the only 64-bit paths for alpha weighting.
+      Everything else stays 32-bit;
     - coverage uses a 24-step bisection over an integer scale, with integer counting;
     - normals use signed fixed point, an integer square root and rounded division, with (0, 0, 1) below
       a stated length.
