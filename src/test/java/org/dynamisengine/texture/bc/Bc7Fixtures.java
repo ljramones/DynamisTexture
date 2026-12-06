@@ -2,9 +2,6 @@ package org.dynamisengine.texture.bc;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -14,6 +11,7 @@ import org.dynamisengine.texture.decode.ImageDecoders;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
+import org.dynamisengine.texture.ktx2.VkFormat;
 
 final class Bc7Fixtures {
   static final Path ROOT = Path.of("src/test/resources/fixtures");
@@ -65,16 +63,12 @@ final class Bc7Fixtures {
   }
 
   static MemorySegment dds(String name, int width, int height) throws Exception {
-    byte[] data = Files.readAllBytes(ROOT.resolve("bc7/" + name + ".dds"));
-    var header = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
-    int size = 16 * Math.ceilDiv(width, 4) * Math.ceilDiv(height, 4);
-    if (data.length != 148 + size || header.getInt(0) != 0x20534444 || header.getInt(4) != 124
-        || header.getInt(12) != height || header.getInt(16) != width || header.getInt(76) != 32
-        || header.getInt(84) != 0x30315844 || header.getInt(128) != 98
-        || header.getInt(132) != 3 || header.getInt(140) != 1) {
-      throw new IllegalArgumentException(name + ": expected a single BC7_UNORM DX10 surface");
+    var surface = DdsFixture.read(ROOT.resolve("bc7/" + name + ".dds"));
+    if (surface.width() != width || surface.height() != height
+        || surface.format() != org.dynamisengine.texture.ktx2.VkFormat.BC7_UNORM_BLOCK) {
+      throw new IllegalArgumentException(name + ": expected a single BC7_UNORM surface");
     }
-    return MemorySegment.ofArray(data).asSlice(148);
+    return surface.blocks();
   }
 
   static String sha(MemorySegment data) throws Exception {
@@ -101,6 +95,6 @@ final class Bc7Fixtures {
       int mode = i % 8;
       blocks[16 * i] = (byte) ((blocks[16 * i] & (-2 << mode)) | (1 << mode));
     }
-    return Bc7Decoder.decode(MemorySegment.ofArray(blocks), 128, 32, ColorSpace.LINEAR);
+    return BlockDecoder.decode(VkFormat.BC7_UNORM_BLOCK, MemorySegment.ofArray(blocks), 128, 32);
   }
 }

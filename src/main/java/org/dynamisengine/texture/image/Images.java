@@ -32,16 +32,21 @@ public final class Images {
    * @return linear image with straight alpha
    */
   public static Image toWorking(Image image, SegmentAllocator allocator) {
+    PixelFormat format = image.format();
+    if (format.isSigned()) {
+      throw new IllegalArgumentException("cannot expand " + format + " to working colour");
+    }
     long stride = (long) image.width() * 16;
     MemorySegment result = allocator.allocate(Math.multiplyExact(stride, image.height()), 4);
-    PixelFormat format = image.format();
     for (int y = 0; y < image.height(); y++) {
       for (int x = 0; x < image.width(); x++) {
         long src = y * image.rowStride() + (long) x * format.bytesPerPixel();
         long dst = y * stride + x * 16L;
         for (int c = 0; c < 4; c++) {
           float value = 1;
-          if (c < 3 || format.hasAlpha()) {
+          if (c == 2 && format.channels() == 2) {
+            value = 0;
+          } else if (c < 3 || format.hasAlpha()) {
             int channel = format.channels() == 1 ? 0 : c;
             value = sample(image, src + (long) channel * format.bytesPerChannel(),
                 c < 3 && image.colorSpace() == ColorSpace.SRGB);

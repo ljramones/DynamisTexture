@@ -9,8 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import org.dynamisengine.texture.bc.Bc7Encoder;
-import org.dynamisengine.texture.bc.Bc7Settings;
+import org.dynamisengine.texture.bc.AlphaPolicy;
+import org.dynamisengine.texture.bc.BlockEncoder;
+import org.dynamisengine.texture.bc.BlockFormat;
+import org.dynamisengine.texture.bc.BlockSettings;
 import org.dynamisengine.texture.decode.DecodeOptions;
 import org.dynamisengine.texture.decode.DecodedImage;
 import org.dynamisengine.texture.decode.ImageDecoders;
@@ -51,12 +53,14 @@ public final class TextureCooker {
           : new MipChain(List.of(MipGenerator.baseLevel(image, mips, scratch)), scratch);
       var target = new MipChain(working.levels(), bc7 ? scratch : Arena.ofAuto());
       var quantized = Quantize.toRgba8(target, image.colorSpace());
-      var alpha = source.format().hasAlpha() ? Bc7Settings.AlphaPolicy.PRESERVE
-          : Bc7Settings.AlphaPolicy.NONE;
-      var search = new Bc7Settings(settings.bc7Quality(), alpha, settings.parallelism());
+      var alpha = source.format().hasAlpha() ? AlphaPolicy.PRESERVE
+          : AlphaPolicy.NONE;
+      var search = new BlockSettings(settings.bc7Quality(), alpha, settings.parallelism());
       List<MemorySegment> levels = quantized.levels().stream()
-          .map(level -> bc7 ? Bc7Encoder.encode(level, search) : level.pixels()).toList();
-      var format = bc7 ? Bc7Encoder.format(image.colorSpace())
+          .map(level -> bc7 ? BlockEncoder.encode(level, BlockFormat.BC7, search) : level.pixels())
+          .toList();
+      var format = bc7
+          ? BlockEncoder.vkFormat(BlockFormat.BC7, quantized.levels().getFirst(), alpha)
           : (image.colorSpace() == ColorSpace.SRGB
               ? VkFormat.R8G8B8A8_SRGB : VkFormat.R8G8B8A8_UNORM);
       var writer = ("DynamisTexture cook " + COOK_VERSION + "\0").getBytes(StandardCharsets.UTF_8);

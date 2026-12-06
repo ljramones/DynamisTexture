@@ -1,7 +1,7 @@
 package org.dynamisengine.texture.cook;
 
 import java.util.Objects;
-import org.dynamisengine.texture.bc.Bc7Settings;
+import org.dynamisengine.texture.bc.BlockQuality;
 import org.dynamisengine.texture.mip.MipSettings;
 
 /** Byte-affecting cook settings and a separately selectable worker budget.
@@ -15,7 +15,7 @@ import org.dynamisengine.texture.mip.MipSettings;
  * @param mipmaps generate the full mip chain
  * @param parallelism maximum workers
  */
-public record CookSettings(Usage usage, Format format, Bc7Settings.Quality bc7Quality,
+public record CookSettings(Usage usage, Format format, BlockQuality bc7Quality,
     MipSettings.Filter filter, MipSettings.EdgeMode edgeMode, double alphaThreshold,
     boolean mipmaps, int parallelism) {
   /** Source material role. */
@@ -67,7 +67,7 @@ public record CookSettings(Usage usage, Format format, Bc7Settings.Quality bc7Qu
    * @return balanced BC7 settings with clamped edges and threshold 0.5
    */
   public static CookSettings defaults(Usage usage) {
-    return new CookSettings(usage, Format.BC7, Bc7Settings.Quality.BALANCED,
+    return new CookSettings(usage, Format.BC7, BlockQuality.BALANCED,
         MipSettings.Filter.BOX, MipSettings.EdgeMode.CLAMP, 0.5, true,
         Runtime.getRuntime().availableProcessors());
   }

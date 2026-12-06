@@ -6,8 +6,8 @@ import java.lang.foreign.MemorySegment;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Random;
-import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.TextureFormatException;
+import org.dynamisengine.texture.ktx2.VkFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,7 +19,7 @@ class Bc7DecoderTest {
   void matchesIndependentUnpackedPng(String name) throws Exception {
     var reference = Bc7Fixtures.reference(name);
     var blocks = Bc7Fixtures.dds(name, reference.width(), reference.height());
-    var decoded = Bc7Decoder.decode(blocks, reference.width(), reference.height(), ColorSpace.LINEAR);
+    var decoded = BlockDecoder.decode(VkFormat.BC7_UNORM_BLOCK, blocks, reference.width(), reference.height());
     assertEquals(-1, decoded.pixels().mismatch(reference.pixels()), name);
   }
 
@@ -43,7 +43,7 @@ class Bc7DecoderTest {
       set(block, 7); // red uses secondary 3-bit indices, starting at bit 81
     }
     set(block, indexAt); // texel zero has index 1, all other indices are 0
-    var pixels = Bc7Decoder.decodeBlock(MemorySegment.ofArray(block));
+    var pixels = BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, MemorySegment.ofArray(block));
     int red = mode == 4 || mode == 5 ? 3 : 0;
     assertEquals(((64 - weight) * expanded + 32) / 64, pixels[red] & 255);
     assertEquals(expanded, pixels[4 + red] & 255); // partition zero puts texel 1 in subset 0
@@ -57,7 +57,7 @@ class Bc7DecoderTest {
   @Test void absentModeIsTransparentBlack() throws Exception {
     byte[] bytes = new byte[16];
     Arrays.fill(bytes, 1, 16, (byte) 255);
-    assertArrayEquals(new byte[64], Bc7Decoder.decodeBlock(MemorySegment.ofArray(bytes)));
+    assertArrayEquals(new byte[64], BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, MemorySegment.ofArray(bytes)));
   }
 
   @Test void boundedBlockMutationsAndExtents() {
@@ -70,12 +70,12 @@ class Bc7DecoderTest {
         if (i % 4 == 0) {
           int length = random.nextInt(16);
           assertThrows(TextureFormatException.class,
-              () -> Bc7Decoder.decodeBlock(input.asSlice(0, length)));
+              () -> BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, input.asSlice(0, length)));
         } else if (i % 4 == 1) {
           assertThrows(TextureFormatException.class,
-              () -> Bc7Decoder.decode(input, 5 + random.nextInt(32768), 1, ColorSpace.SRGB));
+              () -> BlockDecoder.decode(VkFormat.BC7_SRGB_BLOCK, input, 5 + random.nextInt(32768), 1));
         } else {
-          assertEquals(64, Bc7Decoder.decodeBlock(input).length);
+          assertEquals(64, BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, input).length);
         }
       }
     });

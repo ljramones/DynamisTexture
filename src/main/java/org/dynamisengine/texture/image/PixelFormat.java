@@ -4,6 +4,12 @@ package org.dynamisengine.texture.image;
 public enum PixelFormat {
   /** Eight-bit luminance. */
   R8_UNORM(1, 1),
+  /** Eight-bit red and green. */
+  RG8_UNORM(2, 1),
+  /** Signed normalized eight-bit red. */
+  R8_SNORM(1, 1),
+  /** Signed normalized eight-bit red and green. */
+  RG8_SNORM(2, 1),
   /** Eight-bit red, green and blue. */
   RGB8_UNORM(3, 1),
   /** Eight-bit red, green, blue and straight alpha. */
@@ -43,6 +49,14 @@ public enum PixelFormat {
   /** {@return whether the last component is alpha} */
   public boolean hasAlpha() {
     return channels == 4;
+  }
+
+  /** Identifies signed normalized integer layouts.
+   *
+   * @return true for SNORM components
+   */
+  public boolean isSigned() {
+    return this == R8_SNORM || this == RG8_SNORM;
   }
 
   /** {@return whether the components use IEEE floating point} */

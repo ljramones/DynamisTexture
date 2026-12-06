@@ -52,7 +52,7 @@ At `8dbc836`, Phases 0–5 of M1 are merged, with 785 tests and none skipped:
   does not ([report](benchmarks/bc7-2026-12-06.md));
 - a PNG-to-KTX2 cooker with material usages and byte-identical output for any worker count.
 
-The 0.1.0 release (Phase 6) remains.
+M1 shipped as [0.1.0](https://github.com/ljramones/DynamisTexture/releases/tag/v0.1.0) on 2026-12-06.
 
 ## Principles
 
@@ -110,7 +110,7 @@ listed after the table, not the numbers.
 | ID | Milestone | Items | Size | Depends on |
 |---|---|---|---|---|
 | **M1** | PNG to BC7 KTX2 ([work order](dynamistexture-m1-work-order.md)) | Phases 0–6 | L | — |
-| M2 | Every LDR material slot | BC-1–BC-5 | M | M1 |
+| M2 | Every LDR material slot ([work order](dynamistexture-m2-work-order.md)) | BC-1–BC-6 | M | M1 |
 | M3 | HDR | HDR-1–HDR-4 | L | M1 |
 | M4 | Speed | PERF-1–PERF-5 | L | M2, M3, M9; TD2 |
 | M5 | Source formats I | SRC-1–SRC-3 | M | M1 |
@@ -125,12 +125,13 @@ listed after the table, not the numbers.
 | M14 | Source formats II | SRC-4–SRC-6 | M | M5 |
 | M15 | Colour management | CM-1–CM-3 | M | M5; TD3 |
 | M16 | Scale and tooling | SCALE-1–SCALE-4 | L | M4 |
-| M17 | GPU acceleration through DynamisGPU (parallel track) | GPU-1–GPU-5 | L | GPU-1 and GPU-2 on M1; GPU-3 on M9; O5, TD7; DynamisGPU 2.0.0 (restructure Phase 16) |
+| M17 | GPU acceleration through DynamisGPU (parallel track) | GPU-1–GPU-5 | L | GPU-1 on M1; GPU-2 on M2 (BC-6); GPU-3 on M9; O5, TD7; DynamisGPU 2.0.0 (restructure Phase 16) |
 
 **Execution order:** M1, M2, M3, M9, M4, M10, M11, M12, M5, M6, M13, M14, M15, M7, M8, M16.
 
 **M17 runs in parallel,** in a DynamisGPU session:
-- GPU-1 and GPU-2 (the connector and mipmaps) start when M1 closes.
+- GPU-1 (the connector) can start when M1 closes and DynamisGPU 2.0.0 is available.
+- GPU-2 (mipmaps) needs M2's integer mip arithmetic (BC-6), released in 0.2.0.
 - GPU-3 (block encoding) starts when M9 closes.
 - GPU-4 follows GPU-3, and GPU-5 items arrive with the milestones they accelerate.
 
@@ -143,7 +144,9 @@ The tooling items (TOOL-1–TOOL-3) grow alongside everything.
 - **M17 depends on settled output, not on CPU speed.** GPU kernels must reproduce the CPU path's
   bytes (TD7), and M4 never changes bytes (PERF-2). So GPU work can start as soon as each output is
   final:
-  - the mip generator's output was final at M1;
+  - the mip generator's output becomes final, and repeatable on any GPU, with M2's integer arithmetic
+    (BC-6). M1's double-precision arithmetic cannot be repeated on Apple GPUs, which have no
+    double precision;
   - the encoders' output becomes final only after M9 changes their default error metric. Starting
     GPU encoders earlier would mean redoing them.
 - **M4 measures the CPU and the GPU together,** and sets both sets of targets.
@@ -233,6 +236,14 @@ The desktop AAA set (M1–M4, M9–M12 and M17) ends with release 1.0.0 (TD6).
 - Follow the Direct3D 11 functional specification's interpolation formulas.
 - BC1–BC5 decoding is not bit-exact across GPU vendors, so comparisons with references use the
   specification's tolerance. BC6H and BC7 stay bit-exact.
+
+**BC-6. Mip arithmetic a GPU can repeat exactly** (added 2026-12-06, owner decision).
+- LDR mip generation moves from `double` to integer fixed point, specified in `docs/mip-arithmetic.md`
+  and exposed as a `MipPlan` that a GPU uploads.
+- **Why:** Apple GPUs have no double precision, and DynamisGPU documents device division and square
+  roots as not correctly rounded. Only integer kernels match exactly on every device, and GPU-2 must.
+- **Acceptance:** every quantized value is within 1 of M1's double-precision output, and per-texel
+  code contains no floating point. `COOK_VERSION` goes to 2 with M2's other changes.
 
 ## M3. HDR
 
@@ -509,7 +520,8 @@ The work happens in the DynamisGPU repository, run by a DynamisGPU session in pa
 roadmap, and is coordinated with DynamisGPU's roadmap. That roadmap already lists "texture upload and
 streaming hooks for DynamisTexture".
 - **Timing:**
-  - GPU-1 and GPU-2 start when M1 closes;
+  - GPU-1 can start when M1 closes and DynamisGPU 2.0.0 is available;
+  - GPU-2 starts when M2 ships 0.2.0, with integer mip arithmetic (BC-6);
   - GPU-3 starts when M9 closes;
   - GPU-4 follows GPU-3.
 - **Briefs:** this roadmap's reviewer writes each GPU item's brief, covering the CPU reference,
@@ -533,10 +545,11 @@ DynamisTexture supplies:
 **GPU-2. Mip generation on the GPU.**
 - `BOX` and `KAISER`, every edge mode, alpha weighting, coverage preservation and normal
   renormalization.
-- Use tables instead of device transcendentals wherever a result reaches output bytes, for example
-  the sRGB conversions.
+- Implement M2's integer specification (`docs/mip-arithmetic.md`) from the `MipPlan` that
+  DynamisTexture builds. Every table, including the sRGB conversions, comes from the plan, so no
+  device function reaches output bytes.
 - **Acceptance:**
-  - byte-identical to `MipGenerator`;
+  - byte-identical to `MipGenerator` (0.2.0 or later), on Metal, MoltenVK and lavapipe;
   - at least 50% of the device's measured memory bandwidth for 4K and larger sources.
 
 **GPU-3. Block encoding on the GPU:** BC1–BC5 and BC7 at every quality level, then BC6H with M3's
@@ -595,7 +608,7 @@ reference's time at equal or better quality, on one thread unless stated.
 |---|---|---|---|
 | X1 | Texture cooking in DynamisAssetPipeline | After restructure Phase 12 merges | Reuse Phase 12's incremental cook stamp and manifest content digest, with `CookSettings.identity()`, `COOK_VERSION` and SCALE-3's provenance. The work happens in DynamisAssetPipeline, coordinated with the restructure session. |
 | X2 | glTF image references | After restructure Phase 13 releases DynamisGltf 1.0.0 | DynamisGltf finds the images and DynamisTexture decodes them from a `ByteBuffer`. Each glTF slot maps to a MAT-5 preset. |
-| X3 | GPU acceleration | M17 as a parallel track: GPU-1 and GPU-2 after M1, GPU-3 after M9, all after DynamisGPU 2.0.0 | Built in DynamisGPU's `dynamis-gpu-texture` connector, using its compute API and never copying it (O5, TD7). Coordinate the module and its CI lanes with DynamisGPU's roadmap. |
+| X3 | GPU acceleration | M17 as a parallel track: GPU-1 after M1, GPU-2 after M2, GPU-3 after M9, all after DynamisGPU 2.0.0 | Built in DynamisGPU's `dynamis-gpu-texture` connector, using its compute API and never copying it (O5, TD7). Coordinate the module and its CI lanes with DynamisGPU's roadmap. |
 | X4 | BOM | When 0.1.0 is published | Tell the owner, so restructure Phase 16 adds DynamisTexture to `dynamis-bom` and its layering check (Layer 2). |
 | X5 | Environment maps for DynamisSky | M12 | Agree on the prefiltered cubemap layout and the spherical-harmonic coefficient order with DynamisSky before ENV-4 merges (TD5). |
 
@@ -653,13 +666,13 @@ Q1, on a reference decoder for EXR, is settled by O3: OpenEXR's own tools verify
 
 | Milestone | Work order | Release | State |
 |---|---|---|---|
-| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | Phases 0–5 merged at `8dbc836` ([chunk 3 closeout review](dynamistexture-m1-chunk3-closeout-review.md)). Phase 6, the release, is next. |
-| M2. Every LDR slot | | 0.2.0 | Not started |
+| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | **Done.** [0.1.0](https://github.com/ljramones/DynamisTexture/releases/tag/v0.1.0) released 2026-12-06 from `fe268b8`; closeout merged at `202feef` ([chunk 4 review](dynamistexture-m1-chunk4-review.md)). |
+| M2. Every LDR slot | [M2](dynamistexture-m2-work-order.md) | 0.2.0 | Work order issued 2026-12-06 |
 | M3. HDR | | 0.3.0 | Not started |
 | M9. Perceptual quality | | 0.4.0 | Not started |
 | M4. Speed | | 0.5.0 | Not started |
 | M10. RDO and supercompression | | 0.6.0 | Not started |
 | M11. Material cooking | | 0.7.0 | Not started |
 | M12. Environment maps and shapes | | 1.0.0, once M17 is complete | Not started |
-| M17. GPU acceleration (parallel, in DynamisGPU) | DynamisGPU's | DynamisGPU releases | GPU-1 and GPU-2 start after M1 |
+| M17. GPU acceleration (parallel, in DynamisGPU) | DynamisGPU's | DynamisGPU releases | Brief for GPU-1 and GPU-2 written 2026-12-06 ([brief](dynamistexture-gpu-1-2-brief.md)). GPU-1 waits for DynamisGPU 2.0.0; GPU-2 also waits for 0.2.0. |
 | M5, M6, M13, M14, M15, M7, M8, M16 | | 1.x | Not started |

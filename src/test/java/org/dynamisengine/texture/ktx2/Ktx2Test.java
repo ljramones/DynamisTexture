@@ -19,6 +19,39 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 
 class Ktx2Test {
+  // Khronos Data Format 1.4 tables 30–44, in wire order, including sample qualifiers.
+  @ParameterizedTest
+  @CsvSource({
+      "BC1_RGB_UNORM_BLOCK,  128,1, 8, 0,-1", "BC1_RGB_SRGB_BLOCK,  128,2, 8, 0,-1",
+      "BC1_RGBA_UNORM_BLOCK, 128,1, 8, 1,-1", "BC1_RGBA_SRGB_BLOCK, 128,2, 8, 1,-1",
+      "BC2_UNORM_BLOCK,      129,1,16,15, 0", "BC2_SRGB_BLOCK,      129,2,16,31, 0",
+      "BC3_UNORM_BLOCK,      130,1,16,15, 0", "BC3_SRGB_BLOCK,      130,2,16,31, 0",
+      "BC4_UNORM_BLOCK,      131,1, 8, 0,-1", "BC4_SNORM_BLOCK,     131,1, 8,64,-1",
+      "BC5_UNORM_BLOCK,      132,1,16, 0, 1", "BC5_SNORM_BLOCK,     132,1,16,64,65"
+  })
+  void descriptorMatchesSpecification(VkFormat format, int model, int transfer, int bytes,
+      int firstChannel, int secondChannel) {
+    var descriptor = ByteBuffer.wrap(KtxLayout.descriptor(format)).order(ByteOrder.LITTLE_ENDIAN);
+    int length = secondChannel < 0 ? 44 : 60;
+    assertEquals(length, descriptor.remaining());
+    assertEquals(length, descriptor.getInt());
+    assertEquals(0, descriptor.getInt()); // Khronos vendor, basic descriptor
+    assertEquals(2, descriptor.getShort());
+    assertEquals(length - 4, descriptor.getShort());
+    assertEquals(model | (1 << 8) | (transfer << 16), descriptor.getInt()); // BT.709 primaries
+    assertEquals(0x0303, descriptor.getInt()); // 4×4×1×1 texels
+    assertEquals(bytes, descriptor.getLong()); // only plane 0 holds data
+    for (int offset = 0; descriptor.hasRemaining(); offset += 64) {
+      int channel = offset == 0 ? firstChannel : secondChannel;
+      assertEquals(offset, descriptor.getShort());
+      assertEquals(63, descriptor.get());
+      assertEquals(channel, Byte.toUnsignedInt(descriptor.get()));
+      assertEquals(0, descriptor.getInt()); // sample position
+      assertEquals(channel >= 64 ? Integer.MIN_VALUE : 0, descriptor.getInt());
+      assertEquals(channel >= 64 ? Integer.MAX_VALUE : -1, descriptor.getInt());
+    }
+  }
+
   @Test void mapsKhronosFixtureAndMatchesPngLevelZero() throws Exception {
     var png = ImageDecoders.decode(KtxFixtures.ROOT.resolve("mip/plant-leaves.png"),
         DecodeOptions.defaults()).image();
@@ -151,13 +184,15 @@ class Ktx2Test {
 
   @Test void structuredMutationsStayBoundedAndSourceNamed() {
     assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
-      var source = KtxFixtures.texture(VkFormat.R8G8B8A8_SRGB, 13, 5, true);
-      byte[] original = KtxFixtures.write(source);
+      var originals = new ArrayList<byte[]>();
+      for (var format : VkFormat.values()) {
+        originals.add(KtxFixtures.write(KtxFixtures.texture(format, 13, 5, true)));
+      }
       var random = new Random(42);
       for (int i = 0; i < 10000; i++) {
-        byte[] input = original.clone();
+        byte[] input = originals.get(random.nextInt(originals.size())).clone();
         var b = ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN);
-        int index = 80 + 24 * random.nextInt(source.levels().size());
+        int index = 80 + 24 * random.nextInt(b.getInt(40));
         int dfd = b.getInt(48);
         int kvd = b.getInt(56);
         switch (i % 8) {

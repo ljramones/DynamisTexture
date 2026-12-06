@@ -12,8 +12,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.OptionalDouble;
-import org.dynamisengine.texture.bc.Bc7Decoder;
-import org.dynamisengine.texture.bc.Bc7Settings;
+import org.dynamisengine.texture.bc.BlockDecoder;
+import org.dynamisengine.texture.bc.BlockQuality;
 import org.dynamisengine.texture.decode.DecodeOptions;
 import org.dynamisengine.texture.decode.ImageDecoders;
 import org.dynamisengine.texture.image.ColorSpace;
@@ -94,7 +94,7 @@ class CookGoldenTest {
         int w = Math.max(1, image.width() >> level), h = Math.max(1, image.height() >> level);
         var bytes = texture.levels().get(level);
         assertEquals(16L * Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4), bytes.byteSize());
-        var decoded = Bc7Decoder.decode(bytes, w, h, image.colorSpace());
+        var decoded = BlockDecoder.decode(texture.knownFormat().orElseThrow(), bytes, w, h);
         long squared = 0;
         for (long pixel = 0; pixel < ref.pixels().byteSize(); pixel += 4) {
           for (int c = 0; c < channels; c++) {
@@ -135,7 +135,7 @@ class CookGoldenTest {
       args[i] = switch (record[i].getName()) {
         case "usage" -> CookSettings.Usage.NORMAL;
         case "format" -> CookSettings.Format.RGBA8;
-        case "bc7Quality" -> Bc7Settings.Quality.FAST;
+        case "bc7Quality" -> BlockQuality.FAST;
         case "filter" -> MipSettings.Filter.KAISER;
         case "edgeMode" -> MipSettings.EdgeMode.MIRROR;
         case "alphaThreshold" -> 0.75;
@@ -158,7 +158,7 @@ class CookGoldenTest {
   @Test void rgba8BaseOnlyPreservesRawDataSamples(@TempDir Path dir) throws Exception {
     var decoded = ImageDecoders.decode(gradient(dir), DecodeOptions.defaults());
     var settings = new CookSettings(CookSettings.Usage.DATA, CookSettings.Format.RGBA8,
-        Bc7Settings.Quality.FAST, MipSettings.Filter.BOX, MipSettings.EdgeMode.CLAMP, 0.5, false, 1);
+        BlockQuality.FAST, MipSettings.Filter.BOX, MipSettings.EdgeMode.CLAMP, 0.5, false, 1);
     var result = TextureCooker.cook(decoded, settings);
     assertEquals(VkFormat.R8G8B8A8_UNORM, result.knownFormat().orElseThrow());
     assertEquals(1, result.levels().size());

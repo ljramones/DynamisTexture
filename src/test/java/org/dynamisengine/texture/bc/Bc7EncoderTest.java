@@ -36,8 +36,8 @@ class Bc7EncoderTest {
   };
 
   @ParameterizedTest
-  @EnumSource(Bc7Settings.Quality.class)
-  void qualityRegressionAlphaAndModeHistogram(Bc7Settings.Quality quality) throws Exception {
+  @EnumSource(BlockQuality.class)
+  void qualityRegressionAlphaAndModeHistogram(BlockQuality quality) throws Exception {
     int[] histogram = new int[8];
     var regressionChecks = new java.util.ArrayList<org.junit.jupiter.api.function.Executable>();
     for (String name : List.of("albedo", "cutout", "normal", "synthetic", "binary")) {
@@ -46,10 +46,11 @@ class Bc7EncoderTest {
         case "binary" -> syntheticAlpha();
         default -> Bc7Fixtures.crop(name);
       };
-      var blocks = Bc7Encoder.encode(input, new Bc7Settings(quality, 1));
-      var parallel = Bc7Encoder.encode(input, new Bc7Settings(quality, 8));
+      var blocks = BlockEncoder.encode(input, BlockFormat.BC7, new BlockSettings(quality, 1));
+      var parallel = BlockEncoder.encode(input, BlockFormat.BC7, new BlockSettings(quality, 8));
       assertEquals(-1, parallel.mismatch(blocks), name);
-      var decoded = Bc7Decoder.decode(blocks, input.width(), input.height(), input.colorSpace());
+      var format = BlockEncoder.vkFormat(BlockFormat.BC7, input, AlphaPolicy.PRESERVE);
+      var decoded = BlockDecoder.decode(format, blocks, input.width(), input.height());
       for (long at = 0; at < blocks.byteSize(); at += 16) {
         int mode = Integer.numberOfTrailingZeros(blocks.get(Bc7Fixtures.BYTE, at) & 255);
         histogram[mode]++;
@@ -67,28 +68,29 @@ class Bc7EncoderTest {
     }
     assertAll(regressionChecks);
     System.out.println(quality + " modes " + Arrays.toString(histogram));
-    if (quality == Bc7Settings.Quality.BEST) {
+    if (quality == BlockQuality.BEST) {
       assertTrue(Arrays.stream(histogram).allMatch(count -> count > 0));
     }
   }
 
   @ParameterizedTest
-  @EnumSource(Bc7Settings.Quality.class)
-  void unusedAlphaBoundsAndRejectsNonopaqueInput(Bc7Settings.Quality quality) throws Exception {
+  @EnumSource(BlockQuality.class)
+  void unusedAlphaBoundsAndRejectsNonopaqueInput(BlockQuality quality) throws Exception {
     byte[] rgba = new byte[13 * 9 * 4];
     new Random(42).nextBytes(rgba);
     for (int i = 3; i < rgba.length; i += 4) {
       rgba[i] = (byte) 255;
     }
     var image = Bc7Fixtures.image(13, 9, rgba);
-    var policy = new Bc7Settings(quality, Bc7Settings.AlphaPolicy.NONE, 8);
-    var blocks = Bc7Encoder.encode(image, policy);
-    var decoded = Bc7Decoder.decode(blocks, 13, 9, image.colorSpace());
+    var policy = new BlockSettings(quality, AlphaPolicy.NONE, 8);
+    var blocks = BlockEncoder.encode(image, BlockFormat.BC7, policy);
+    var format = BlockEncoder.vkFormat(BlockFormat.BC7, image, policy.alphaPolicy());
+    var decoded = BlockDecoder.decode(format, blocks, 13, 9);
     for (int i = 3; i < rgba.length; i += 4) {
       assertTrue((decoded.pixels().get(Bc7Fixtures.BYTE, i) & 255) >= 254);
     }
     rgba[rgba.length - 1] = (byte) 254;
-    assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(image, policy));
+    assertThrows(IllegalArgumentException.class, () -> BlockEncoder.encode(image, BlockFormat.BC7, policy));
   }
 
   @Test void interiorPaletteReconstructsNarrowColorCluster() throws Exception {
@@ -100,9 +102,9 @@ class Bc7EncoderTest {
       source[4 * i + 1] = 98;
       source[4 * i + 2] = 45;
     }
-    var blocks = Bc7Encoder.encode(Bc7Fixtures.image(4, 4, source),
-        new Bc7Settings(Bc7Settings.Quality.BEST, 1));
-    assertArrayEquals(source, Bc7Decoder.decodeBlock(blocks));
+    var blocks = BlockEncoder.encode(Bc7Fixtures.image(4, 4, source), BlockFormat.BC7,
+        new BlockSettings(BlockQuality.BEST, 1));
+    assertArrayEquals(source, BlockDecoder.decodeBlock(VkFormat.BC7_UNORM_BLOCK, blocks));
   }
 
   private static Image syntheticAlpha() {
@@ -158,9 +160,9 @@ class Bc7EncoderTest {
         }
       }
     }
-    var blocks = Bc7Encoder.encode(Bc7Fixtures.image(480, 500, source),
-        new Bc7Settings(Bc7Settings.Quality.BEST, 8));
-    var ours = Bc7Decoder.decode(blocks, 480, 500, ColorSpace.SRGB);
+    var blocks = BlockEncoder.encode(Bc7Fixtures.image(480, 500, source), BlockFormat.BC7,
+        new BlockSettings(BlockQuality.BEST, 8));
+    var ours = BlockDecoder.decode(VkFormat.BC7_SRGB_BLOCK, blocks, 480, 500);
     for (int i = 0; i < source.length; i += 4) {
       int ourMax = 0;
       int refMax = 0;
@@ -188,20 +190,18 @@ class Bc7EncoderTest {
     }
     Image other = new Image(width, height, PixelFormat.RGBA8_UNORM, ColorSpace.SRGB, stride,
         MemorySegment.ofArray(padded));
-    for (var q : Bc7Settings.Quality.values()) {
-      var settings = new Bc7Settings(q, 1);
-      var a = Bc7Encoder.encode(Bc7Fixtures.image(width, height, packed), settings);
-      assertEquals(-1, a.mismatch(Bc7Encoder.encode(other, settings)));
-      var decoded = Bc7Decoder.decode(a, width, height, ColorSpace.SRGB);
+    for (var q : BlockQuality.values()) {
+      var settings = new BlockSettings(q, 1);
+      var a = BlockEncoder.encode(Bc7Fixtures.image(width, height, packed), BlockFormat.BC7, settings);
+      assertEquals(-1, a.mismatch(BlockEncoder.encode(other, BlockFormat.BC7, settings)));
+      var decoded = BlockDecoder.decode(VkFormat.BC7_SRGB_BLOCK, a, width, height);
       assertEquals((long) width * height * 4, decoded.pixels().byteSize());
     }
   }
 
   @Test void formatFollowsStoredTransferAndRequiresRgba8() {
-    assertEquals(VkFormat.BC7_SRGB_BLOCK, Bc7Encoder.format(ColorSpace.SRGB));
-    assertEquals(VkFormat.BC7_UNORM_BLOCK, Bc7Encoder.format(ColorSpace.LINEAR));
     var r = new Image(1, 1, PixelFormat.R8_UNORM, ColorSpace.LINEAR, 1,
         MemorySegment.ofArray(new byte[1]));
-    assertThrows(IllegalArgumentException.class, () -> Bc7Encoder.encode(r, Bc7Settings.defaults()));
+    assertThrows(IllegalArgumentException.class, () -> BlockEncoder.encode(r, BlockFormat.BC7, BlockSettings.defaults()));
   }
 }

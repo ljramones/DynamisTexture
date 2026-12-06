@@ -15,17 +15,16 @@ Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit in
 Generate linear-light mip levels with `MipGenerator.generate(image, MipSettings.defaults(), allocator)`.
 Use `Quantize.toRgba8(chain, ColorSpace.SRGB)` to produce eight-bit levels; alpha stays linear.
 
-Encode an RGBA8 level with `Bc7Encoder.encode(image, Bc7Settings.defaults())`.
-`Bc7Decoder.decode(blocks, width, height, colorSpace)` recovers its stored RGBA codes.
+On the 0.2.0-SNAPSHOT branch, encode an RGBA8 level with `BlockEncoder.encode(image, BlockFormat.BC7, settings)`, using `BlockSettings.defaults()` for balanced search. Get its Vulkan format with `BlockEncoder.vkFormat(BlockFormat.BC7, image, settings.alphaPolicy())`. `BlockDecoder.decode(vkFormat, blocks, width, height)` also reads BC1–BC5. BC4 returns one channel and BC5 returns two, preserving signedness. The cooker still produces cook version 1 bytes. [Block layouts](docs/bc-formats.md)
 See the [BC7 encoder](docs/bc7-encoder.md) for quality levels and alpha guarantees.
 
-Use `Ktx2Writer.write(texture, path)` to store RGBA8 or BC7 levels. To read a file without
+Use `Ktx2Writer.write(texture, path)` to store RGBA8, BC1–BC5 or BC7 levels. To read a file without
 copying its level data, call `Ktx2Reader.read(path, arena)` and keep the arena open while using
 the texture. Set `DYNAMIS_TEXTURE_REQUIRE_KTX=true` to require KTX-Software 4.4.2 in local tests.
 
 Build and run the checks with JDK 25 and `mvn -B clean verify` after installing the pinned
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
-[M1 work order](docs/dynamistexture-m1-work-order.md) for acceptance criteria and phase status.
+[M2 work order](docs/dynamistexture-m2-work-order.md) for current acceptance criteria and phase status.
 
 ## Cooking a PNG
 
@@ -69,8 +68,7 @@ TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
 | Java module | `org.dynamisengine.texture` |
 | Requires | JDK 25, Maven 3.9+ |
 
-Install the parent and texture Maven bundles with their included installers. To reproduce the
-texture bundle locally, run `mvn -B clean verify` followed by `java tools/release/PackageRelease.java`.
+Install the parent and texture Maven bundles with their included installers. To build a bundle of the current checkout locally, run `mvn -B clean verify` followed by `java tools/release/PackageRelease.java`.
 The ZIP and `SHA256SUMS` are written to `target/release/`. [0.1.0 release notes and installation](docs/releases/0.1.0.md)
 
 ## License

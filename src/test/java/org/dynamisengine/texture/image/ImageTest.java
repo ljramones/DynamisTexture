@@ -57,9 +57,11 @@ class ImageTest {
     var floatLE = ValueLayout.JAVA_FLOAT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
     var shortLE = ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
     for (var format : PixelFormat.values()) {
-      int channels = format.name().startsWith("RGBA") ? 4 : format.name().startsWith("RGB") ? 3 : 1;
+      int channels = format.name().startsWith("RGBA") ? 4 : format.name().startsWith("RGB") ? 3 : format.name().startsWith("RG") ? 2 : 1;
       int bytes = format.name().contains("32") ? 4 : format.name().contains("16") ? 2 : 1;
       assertEquals(channels, format.channels());
+      assertEquals(format.name().endsWith("_SNORM"), format.isSigned());
+      assertEquals(channels * bytes, format.bytesPerPixel());
       assertEquals(bytes, format.bytesPerChannel());
       assertEquals(channels == 4, format.hasAlpha());
       assertEquals(bytes == 4, format.isFloat());
@@ -74,11 +76,21 @@ class ImageTest {
         }
       }
       for (var space : ColorSpace.values()) {
-        var result = Images.toWorking(new Image(1, 2, format, space, stride, data));
+        var src = new Image(1, 2, format, space, stride, data);
+        if (format.isSigned()) {
+          assertThrows(IllegalArgumentException.class, () -> Images.toWorking(src));
+          continue;
+        }
+        var result = Images.toWorking(src);
         assertEquals(ColorSpace.LINEAR, result.colorSpace());
         assertEquals(PixelFormat.RGBA32_SFLOAT, result.format());
         for (int c = 0; c < 4; c++) {
           double v = c == 3 && channels < 4 ? 1 : channels == 1 ? 0.2 : (c + 1) / 5.0;
+          if (channels == 2 && c == 2) v = 0;
+          if (channels == 2 && c < 2) {
+            float linear = result.pixels().get(floatLE, 16 + 4 * c);
+            assertEquals(51 * (c + 1), space == ColorSpace.SRGB ? Transfer.linearToSrgb8(linear) : Transfer.toUnorm8(linear));
+          }
           if (c < 3 && space == ColorSpace.SRGB) { v = Transfer.srgbToLinear(v); }
           assertEquals(v, result.pixels().get(floatLE, 16 + c * 4), 1e-7);
         }

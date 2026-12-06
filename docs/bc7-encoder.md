@@ -1,6 +1,6 @@
 # BC7 encoder
 
-`Bc7Encoder.encode(image, settings)` takes an RGBA8 level and returns sixteen bytes per 4×4 block in row-major order. `Bc7Encoder.format(image.colorSpace())` gives the BC7 Vulkan format. Alpha is straight. Compare stored component codes directly, including sRGB codes.
+`BlockEncoder.encode(image, BlockFormat.BC7, settings)` takes an RGBA8 level and returns sixteen bytes per 4×4 block in row-major order. `BlockEncoder.vkFormat(BlockFormat.BC7, image, settings.alphaPolicy())` gives the BC7 Vulkan format. Alpha is straight. Compare stored component codes directly, including sRGB codes.
 
 ## Search
 
@@ -24,7 +24,7 @@ On fern, fitting every partition gave 53.886518 dB RGBA PSNR. Interior centroid 
 
 ## Alpha, edges and reproducibility
 
-R, G, B and nonconstant alpha each have unit weight. Under `PRESERVE`, only candidates for opaque blocks that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. For `NONE`, every input alpha must be 255. Only RGB contributes to the error, and every decoded alpha must be 254 or 255. The cooker selects `NONE` for a decoded source without an alpha channel and `PRESERVE` otherwise. The two-argument `Bc7Settings` constructor preserves alpha.
+R, G, B and nonconstant alpha each have unit weight. Under `PRESERVE`, only candidates for opaque blocks that reconstruct alpha 255 are admissible. On binary-alpha blocks, require the original alpha at every texel. Modes with implicit opaque alpha apply to opaque blocks. For `NONE`, every input alpha must be 255. Only RGB contributes to the error, and every decoded alpha must be 254 or 255. The cooker selects `NONE` for a decoded source without an alpha channel and `PRESERVE` otherwise. The two-argument `BlockSettings` constructor preserves alpha.
 
 Mode 5 can represent binary alpha exactly in its independent plane. A solid block uses independent seven-bit RGB endpoint pairs at weight 21/64 and an exact eight-bit alpha endpoint.
 
