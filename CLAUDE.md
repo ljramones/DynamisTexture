@@ -15,6 +15,13 @@ library's scope and the decisions made before this repository had code.
 - **When Codex calls a failure "pre-existing", bisect it** before accepting the label.
 - **Reply to the owner** with a verdict, then a reply in a block quote for the owner to paste to Codex.
 - **Commit or push only when the owner asks.**
+- **You publish releases.** The owner gave standing permission on 2026-12-06.
+  - Codex stops at a draft release.
+  - Once your review accepts the draft, publish it with `gh`: notes as reviewed, the existing tag, marked
+    latest.
+  - Then download both assets without authentication, check them against `SHA256SUMS` and the digests
+    you reviewed, and tell the owner.
+  - Codex then records the public-download evidence.
 
 ## Owner preferences
 
