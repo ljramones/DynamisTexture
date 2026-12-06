@@ -35,23 +35,36 @@ indices. An unchanged axis has one tap of weight W.
 
 Apply the X rows, then the Y rows. On each pass accumulate in tap order and use
 `(sum + 8192) >> 14`. Keep signed horizontal results. For straight channels
-clamp after the vertical pass. For alpha-weighted colour filter the three UNORM16 products nearest(C × A / U) alongside straight RGBA. Compute the
-product plus 32767 in unsigned 32 bits (maximum 4294868992). Divide each filtered
-premultiplied channel times U by filtered alpha, rounding to nearest, then clamp. For a negative divisor negate
-both operands first. For zero use the corresponding straight channel. The next level
-reads this raw level, before coverage correction.
+clamp after the vertical pass. The next level reads the raw result before coverage correction.
 
-The plan checks that the negative weight mass N of every quantized row is ≤ 4096.
-The positive mass is W + N ≤ 20480. This certificate bounds every partial sum,
-independent of edge mapping. Straight horizontal values lie in [−16384,81919].
-Vertical partial sums have magnitude ≤ 20480 × 81919 + 4096 × 16384, including
-ample room for the bias in signed 32 bits. The same bound holds for premultiplied channels. Return the clamped endpoints before
-multiplying for unpremultiplication. For a positive interior component p above U, compute the equivalent complement
-U − floor(((alpha − p) × U + floor((alpha − 1)/2)) / alpha). The vertical bound
-above puts alpha below 106500, so alpha − p < 40965. Both branches fit unsigned
-32 bits including the bias. Keeping C × A
-in working units also makes fully green opaque samples mixed with transparent red
-stay exactly green through division.
+### Alpha weighting (CR24)
+
+For each colour channel form P = C × A as an exact unsigned 32-bit integer. Apply the
+X weights to P and store H = (Σ wP + 8192) >> 14 at product scale. For the Y pass
+let V = Σ wH. Its filtered product is V/W. Keep that fraction until division.
+
+Use the signed, unclamped, filtered alpha as the divisor. In X retain the residual
+r = Σ wA − W × h alongside the usual rounded horizontal alpha h. In Y compute
+S = Σ wh and R = Σ wr. Then D = W × S + R is filtered alpha in units of 1/W².
+If D is zero use the straight colour. Otherwise divide V × W by D, round to nearest
+and clamp to [0,U]. For negative D, negate both operands before rounding. Output alpha
+itself follows the straight two-pass rule. Keeping r distinguishes a small nonzero
+divisor from a zero stored alpha, and preserves the colour of a single contributing texel.
+
+### Filter widths
+
+Each plan row certifies negative mass ≤ 4096, positive mass ≤ 20480 and absolute
+mass ≤ 24576. These bounds apply to every partial sum even for repeated edge indices.
+The table covers filter arithmetic. Coverage, normalisation, binary32 input and host
+buffer addressing have their own width proofs below.
+
+| Operation | Width | Bound and reason |
+|---|---|---|
+| Straight X and Y | signed 32 | The horizontal result is in [−16384,81919]. A vertical partial sum has magnitude ≤ 20480 × 81919 + 4096 × 16384, leaving room for the rounding bias. |
+| Form P | unsigned 32 | At most 65535² = 4294836225. Widen without sign extension when multiplying by a weight. |
+| Filter P, both passes | signed 64 | One identity tap can reach W × U². In X each partial sum has magnitude ≤ 20480 × U². After rounding, abs(H) ≤ ceil(1.25 × U²). In Y, abs(V) ≤ 24576 × ceil(1.25 × U²) < 2⁴⁷. |
+| Alpha residual and Y reduction | signed 32 | −8192 ≤ r ≤ 8191 and abs(R) ≤ 24576 × 8192. S has the straight Y bound. |
+| Final weighted division | signed 64 | abs(D) < 2⁴⁵ and abs(V × W) < 2⁶¹. Even an opaque identity sample has D = U × W². Both the sign correction and half-divisor rounding bias fit. |
 
 ## Normals
 
