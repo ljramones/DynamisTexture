@@ -16,10 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Use a fresh Maven repository
-        run: |
-          repository=$(mktemp -d "$RUNNER_TEMP/dynamis-texture-maven.XXXXXX")
-          echo "MAVEN_OPTS=-Dmaven.repo.local=$repository" >> "$GITHUB_ENV"
+          cache: maven
       - name: Install Dynamis Parent 1.0.1
         working-directory: ${{ runner.temp }}
         run: |
