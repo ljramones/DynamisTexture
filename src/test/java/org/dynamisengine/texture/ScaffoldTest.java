@@ -31,7 +31,7 @@ class ScaffoldTest {
 
   @Test void verifyWorkflowCoversPullRequestsAndMergeCommits() throws Exception {
     String workflow = Files.readString(Path.of(".github/workflows/verify.yml"));
-    assertTrue(workflow.contains("on: [push, pull_request]"));
+    assertTrue(workflow.contains("on:\n  push:\n    branches: [main]\n  pull_request:\n"));
     assertTrue(workflow.contains("mvn -B -ntp clean verify"));
   }
 
