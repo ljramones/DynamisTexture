@@ -1,8 +1,8 @@
 package org.dynamisengine.texture.cook;
 
 import java.util.Objects;
-import org.dynamisengine.texture.bc.BlockQuality;
 import org.dynamisengine.texture.bc.BlockFormat;
+import org.dynamisengine.texture.bc.BlockQuality;
 import org.dynamisengine.texture.image.PixelFormat;
 import org.dynamisengine.texture.mip.MipSettings;
 

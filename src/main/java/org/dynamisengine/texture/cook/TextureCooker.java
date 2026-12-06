@@ -82,8 +82,8 @@ public final class TextureCooker {
 
   private static void requireBinaryAlpha(Image source) {
     int bytes = source.format().bytesPerChannel();
-    var shortLE = ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
-    var intLE = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    var shortLayout = ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    var intLayout = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
     for (int y = 0; y < source.height(); y++) {
       for (int x = 0; x < source.width(); x++) {
         long at = y * source.rowStride() + (4L * x + 3) * bytes;
@@ -93,15 +93,15 @@ public final class TextureCooker {
             yield v == 0 || v == -1;
           }
           case RGBA16_UNORM -> {
-            int v = source.pixels().get(shortLE, at);
+            int v = source.pixels().get(shortLayout, at);
             yield v == 0 || v == -1;
           }
           case RGBA32_SFLOAT -> {
-            int bits = source.pixels().get(intLE, at);
+            int bits = source.pixels().get(intLayout, at);
             yield (bits & 0x7fffffff) == 0 || bits == 0x3f800000;
           }
           case RGBA32_Q24 -> {
-            int v = source.pixels().get(intLE, at);
+            int v = source.pixels().get(intLayout, at);
             yield v == 0 || v == (1 << 24);
           }
           default -> throw new AssertionError(source.format());

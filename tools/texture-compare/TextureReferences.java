@@ -42,6 +42,9 @@ public final class TextureReferences {
       }
       String name = stem + "-" + tool + "-" + setting + "-" + threads;
       Path finalDds = dest.resolve(name + ".dds");
+      if (Files.isRegularFile(finalDds) && (!timed || Files.isRegularFile(dest.resolve(name + ".wall-seconds")))) {
+        continue;
+      }
       String temporary = "ref/" + name + ".tmp.dds";
       var command = new ArrayList<>(prefix);
       if (amd) {

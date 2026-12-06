@@ -57,7 +57,9 @@ public final class ColourGate {
   }
 
   private static double score(String[] row, String format) {
-    if (!row[5].equals(format.equals("BC1") ? "RGB" : "RGBA")) {
+    boolean cutout = row[0].equals("fern") || row[0].equals("grass");
+    String metric = format.equals("BC1") ? (cutout ? "RGB_opaque" : "RGB") : "RGBA";
+    if (!row[5].equals(metric)) {
       throw new IllegalArgumentException("incorrect metric for " + format);
     }
     double score = Double.parseDouble(row[6]);

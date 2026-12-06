@@ -25,6 +25,24 @@ The CSV reports exact SSE scaled by 35² for scalar planes, decoded-code PSNR an
 
 For the colour gates, write one report per format and encoder to a common directory. Name the files `BC1-java-BEST.csv`, `BC1-rgbcx.csv` and `BC1-amd.csv`, and likewise for BC3. BC2 uses Java and AMD. Run `java tools/texture-compare/ColourGate.java REPORT_DIR` for the per-image gaps and gate verdict. [G1/G3 results and mode histograms](../../docs/benchmarks/bc123-2026-12-06.md)
 
+## M2 milestone curves
+
+Use a fresh work directory. Generate the verified reference PNGs with `TextureInputs.java CORPUS WORK/inputs`. Run Java FAST, BALANCED and BEST for every applicable format with `TextureCompare.java FORMAT time CORPUS WORK QUALITY one|all`. This retains the seven samples, their median and the common block payload. Completed timing records allow an interrupted campaign to resume. Use the same library build and corpus when resuming.
+
+Run `TextureReferences.java WORK FORMAT rgbcx SETTING one|all BC7ENC` for BC1/BC3 L0–L18 and BC4/BC5 hl, hr5, hr10, hr20 and hr40. The AMD fallback supplies quality at s0, s1 and s2 for each format; for BC1 include both refinement levels, for example s0r1 and s0r2. Obtain PNGs and tool versions as described below.
+
+Prefix each measurement with the DynamisGPU lock wrapper. After both worker counts finish, run these Java tools under the same lock, from the repository root:
+
+```sh
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -cp target/classes \
+  tools/texture-compare/TextureTimingPairs.java "$WORK" "$BC7ENC"
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -cp target/classes \
+  tools/texture-compare/MilestoneCurves.java final "$CORPUS" "$WORK" "$REPORT.csv"
+java tools/texture-compare/MilestoneGates.java "$REPORT.csv"
+```
+
+`MilestoneCurves` checks input digests and native one/all byte equality. BC1 cut-outs use RGB PSNR on source-opaque texels in all three decoder models. Coverage and binary-block changes are separate columns. The all-texel RGB score is retained as a labelled secondary measurement. A nonpositive native all-core estimate triggers six more paired measurements. The reported estimate is the median pair, with the raw process time, CPU time and matched overhead available for inspection. Missing AMD timings denote quality-only Docker runs.
+
 ## Reference builds
 
 Use the M1 native arm64 bc7enc_rdo v1.08 executable, at commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0`. The no-argument usage lists `-1`, `-3`, `-4`, `-5`, `-r` for rounded BC1/3 colour, `-f` for DX10 DDS, and `-b` to disable the black/transparent shortcut. D4 uses the defaults for search. Available settings include `-L0` through `-L18` for colour and `-hl`, `-h6`, `-h8` and `-hrN` for BC3–5 scalar search. [Pinned build transcript](../../docs/benchmarks/bc7-2026-12-06.md) · [Upstream usage](https://github.com/richgel999/bc7enc_rdo/blob/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0/test.cpp#L18)
