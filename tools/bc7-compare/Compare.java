@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /** Validates reference decoding before emitting per-image metrics and BC7 mode counts. */
 public final class Compare {
@@ -31,7 +30,8 @@ public final class Compare {
       out.println("image,category,encoder,quality,threads,rgb_mse,rgb_psnr_db,alpha_mse,"
           + "alpha_psnr_db,ssim_rgb,source_coverage,decoded_coverage,seconds,"
           + "mode0,mode1,mode2,mode3,mode4,mode5,mode6,mode7,rgba_psnr_db,gate_metric,gate_psnr_db,"
-          + "opaque_texels_changed,binary_blocks_changed,max_rgba_error");
+          + "opaque_texels_changed,binary_blocks_changed,max_rgba_error,native_process_wall_s,"
+          + "native_encode_cpu_s,matched_single_overhead_s");
       for (var entry : corpus) {
         byte[] source = CorpusImage.pixels(entry.path());
         double reference = 0;
@@ -57,7 +57,12 @@ public final class Compare {
             modes[mode]++;
           }
           boolean cutout = entry.category().equals("cutout");
-          String secs = gate ? "" : seconds(results, prefix, java);
+          NativeTime timing = !gate && !java ? NativeTime.read(results, prefix, run.threads) : null;
+          String secs = "";
+          if (!gate) {
+            secs = java ? Files.readString(results.resolve(prefix + ".seconds")).trim()
+                : Double.toString(timing.encodeSeconds());
+          }
           out.printf(Locale.ROOT, "%s,%s,%s,%s,%s,%.12f,%.12f,%s,%s,%.12f,%s,%s,%s",
               entry.name(), entry.category(), run.encoder, run.quality, run.threads,
               m.rgbMse(), m.rgbPsnr(), entry.alpha() ? Double.toString(m.alphaMse()) : "",
@@ -68,9 +73,15 @@ public final class Compare {
             out.print("," + count);
           }
           double score = entry.alpha() ? m.rgbaPsnr() : m.rgbPsnr();
-          out.printf(Locale.ROOT, ",%.12f,%s,%.12f,%d,%d,%d%n", m.rgbaPsnr(),
+          out.printf(Locale.ROOT, ",%.12f,%s,%.12f,%d,%d,%d", m.rgbaPsnr(),
               entry.alpha() ? "RGBA" : "RGB", score, m.opaqueChanged(), m.binaryBlocksChanged(),
               m.maxError());
+          if (timing == null) {
+            out.println(",,,");
+          } else {
+            out.printf(Locale.ROOT, ",%.9f,%.9f,%.9f%n", timing.processSeconds(), timing.cpuSeconds(),
+                timing.overheadSeconds());
+          }
           if (gate && i == 0) {
             reference = score;
           } else if (gate) {
@@ -78,7 +89,8 @@ public final class Compare {
           }
           out.flush();
           sum[i] += score;
-          System.out.printf(Locale.ROOT, "%s RGB %.6f dB%n", prefix, m.rgbPsnr());
+          System.out.printf(Locale.ROOT, "%s gate %s %.6f dB, RGB %.6f dB%n", prefix,
+              entry.alpha() ? "RGBA" : "RGB", score, m.rgbPsnr());
         }
       }
       if (out.checkError()) {
@@ -118,15 +130,4 @@ public final class Compare {
     return runs;
   }
 
-  private static String seconds(Path dir, String prefix, boolean java) throws Exception {
-    if (java) {
-      return Files.readString(dir.resolve(prefix + ".seconds")).trim();
-    }
-    var match = Pattern.compile("Total encoding time: ([0-9.]+) secs")
-        .matcher(Files.readString(dir.resolve(prefix + ".log")));
-    if (!match.find()) {
-      throw new IllegalStateException("reference did not report encode time: " + prefix);
-    }
-    return match.group(1);
-  }
 }

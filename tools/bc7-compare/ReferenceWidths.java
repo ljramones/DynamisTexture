@@ -1,7 +1,5 @@
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /** Checks both NEON targets against their PNGs and the historical x86 quality reference. */
 public final class ReferenceWidths {
@@ -30,12 +28,10 @@ public final class ReferenceWidths {
         }
         score[i] = 10 * StrictMath.log10(65025.0 * channels * (source.length / 4) / sse);
         if (i > 0) {
-          var match = Pattern.compile("Total encoding time: ([0-9.]+) secs")
-              .matcher(Files.readString(dirs[i].resolve(prefix + ".log")));
-          if (!match.find()) {
-            throw new IllegalArgumentException("missing native time " + prefix);
-          }
-          seconds[i] = Double.parseDouble(match.group(1));
+          String single = image.name() + "-ispc-u6-one";
+          byte[] singleDecoded = CorpusImage.decode(CorpusImage.dds(dirs[i].resolve(single + ".dds")));
+          CorpusImage.verifyReference(dirs[i], single, singleDecoded);
+          seconds[i] = NativeTime.read(dirs[i], prefix, "all").encodeSeconds();
           totals[i] += seconds[i];
         }
       }

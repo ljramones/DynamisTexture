@@ -7,7 +7,7 @@ public final class NativeRuns {
   public static void main(String[] args) throws Exception {
     if (args.length != 7) {
       throw new IllegalArgumentException("Usage: NativeRuns.java manifest corpus output "
-          + "bc7enc ispc|cpp highest|all one|all");
+          + "bc7enc ispc|cpp highest|lower|all one|all");
     }
     var corpus = Corpus.verify(Path.of(args[0]), Path.of(args[1]));
     Path dest = Files.createDirectories(Path.of(args[2])).toAbsolutePath();
@@ -20,9 +20,12 @@ public final class NativeRuns {
     int last = ispc ? 6 : 4;
     int first = switch (args[5]) {
       case "highest" -> last;
-      case "all" -> 0;
+      case "all", "lower" -> 0;
       default -> throw new IllegalArgumentException("levels");
     };
+    if (args[5].equals("lower")) {
+      last--;
+    }
     for (var image : corpus) {
       for (int u = first; u <= last; u++) {
         String prefix = image.name() + "-" + args[4] + "-u" + u + "-" + args[6];
@@ -38,9 +41,14 @@ public final class NativeRuns {
           throw new IllegalArgumentException("threads");
         }
         System.out.println(String.join(" ", command));
-        if (pb.start().waitFor() != 0 || !Files.exists(dest.resolve(prefix + "_alpha.png"))) {
+        TimingLoad.awaitIdle(dest, prefix);
+        long start = System.nanoTime();
+        int status = pb.start().waitFor();
+        double wall = (System.nanoTime() - start) / 1.0e9;
+        if (status != 0 || !Files.exists(dest.resolve(prefix + "_alpha.png"))) {
           throw new IllegalStateException("missing reference result or failed command: " + prefix);
         }
+        Files.writeString(dest.resolve(prefix + ".wall-seconds"), Double.toString(wall));
       }
     }
   }

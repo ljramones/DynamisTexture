@@ -1,6 +1,7 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import org.dynamisengine.texture.bc.Bc7Encoder;
 import org.dynamisengine.texture.bc.Bc7Settings;
 
@@ -8,15 +9,17 @@ import org.dynamisengine.texture.bc.Bc7Settings;
 public final class JavaRuns {
   public static void main(String[] args) throws Exception {
     if (args.length < 5 || args.length > 6) {
-      throw new IllegalArgumentException("Usage: JavaRuns.java manifest corpus output gate|time|best-time one|all [image]");
+      throw new IllegalArgumentException("Usage: JavaRuns.java manifest corpus output gate|time|best-time|lower-time one|all [image]");
     }
     var corpus = Corpus.verify(Path.of(args[0]), Path.of(args[1]));
     Path dest = Files.createDirectories(Path.of(args[2]));
-    boolean timed = switch (args[3]) {
-      case "time", "best-time" -> true;
-      case "gate" -> false;
-      default -> throw new IllegalArgumentException("gate or time required");
+    var qualities = switch (args[3]) {
+      case "time" -> List.of(Bc7Settings.Quality.values());
+      case "lower-time" -> List.of(Bc7Settings.Quality.FAST, Bc7Settings.Quality.BALANCED);
+      case "best-time", "gate" -> List.of(Bc7Settings.Quality.BEST);
+      default -> throw new IllegalArgumentException("expected gate, time, best-time or lower-time");
     };
+    boolean timed = !args[3].equals("gate");
     int threads = switch (args[4]) {
       case "one" -> 1;
       case "all" -> Runtime.getRuntime().availableProcessors();
@@ -28,14 +31,14 @@ public final class JavaRuns {
       }
       byte[] source = CorpusImage.pixels(entry.path());
       var img = CorpusImage.image(source);
-      for (var quality : Bc7Settings.Quality.values()) {
-        if (!args[3].equals("time") && quality != Bc7Settings.Quality.BEST) {
-          continue;
-        }
+      for (var quality : qualities) {
         var settings = new Bc7Settings(quality, entry.alpha() ? Bc7Settings.AlphaPolicy.PRESERVE
             : Bc7Settings.AlphaPolicy.NONE, threads);
         String name = entry.name() + "-java-" + quality + "-" + args[4];
         System.out.println("Encoding " + name);
+        if (timed) {
+          TimingLoad.awaitIdle(dest, name);
+        }
         long[] samples = new long[7];
         byte[] blocks = null;
         for (int i = timed ? -3 : 6; i < 7; i++) {
