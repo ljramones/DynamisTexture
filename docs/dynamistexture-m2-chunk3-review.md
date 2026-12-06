@@ -1,7 +1,53 @@
-# M2 chunk 3 review (Phase 4): the MA4 stops and their resolution
+# M2 chunk 3 review (Phase 4)
 
-Status: Interim review, 2026-12-06, of draft PR #14. The stops were at `058ed6b` (CR24), `a43f9d7` (CR25),
-`b937c3b` (CR26) and `4ca35ed` (CR27), and the specification stop at `bf0a756` (CR28). The full chunk 3 review follows when Phase 4 merges.
+Status: Reviewed 2026-12-06 at `main` `e7145a4`. Phase 4 merged as `25a580b`. The sections after this one
+record the MA4 stops and their resolution (CR24–CR28).
+
+**Verdict:**
+- **Phase 4 is accepted.** The integer mip arithmetic is merged, passes the per-level gate, and is
+  certified for devices.
+- **`docs/mip-arithmetic.md` is accepted as GPU-2's contract.** The DynamisGPU brief can be handed over
+  when DynamisGPU 2.0.0 and DynamisTexture 0.2.0 are both out.
+- **Chunk 4 (Phases 5 and 6) can start.**
+
+## What was verified
+
+| Claim | Evidence |
+|---|---|
+| PR #14 merged as `25a580b` from `1fdfb6a`; the status commit is `e7145a4` | `gh pr view 14`: merged 2026-12-06T23:04:50Z |
+| CI passed on the PR head, the merge and the status commit | Runs 47713118772, 47713986762 and 47714060372, all `success` |
+| The tests and static checks pass | The reviewer's own `mvn -B -ntp clean verify` at `e7145a4`, in a separate worktree, with `DYNAMIS_TEXTURE_REQUIRE_KTX=true`, under the benchmark lock: 1,155 tests, none skipped; Checkstyle 35; SpotBugs 0 |
+| MA4 | 456 combinations and 4,536 levels under CR28's per-level gate. The largest non-exempt per-level difference is one code. All 1,134 coverage checks pass. [Report](benchmarks/mip-cr28-2026-12-06.md) |
+| MA5 | Checked-width assertions on every matrix input. A `java.lang.classfile` scan of the per-texel classes, with a floating-point canary proving the scanner detects violations. Identical working bytes at 1, 2 and 8 workers. |
+| The block encoders are unaffected | The BC1–BC5 and BC7 regression hashes and the five version 2 cook goldens pass |
+| The contract is complete enough for a device implementer | `docs/mip-arithmetic.md` (89 lines) gives the Q24 working format, conversion and quantization tables, weight quantization with the residual rule, both filter passes, alpha weighting, the exact floor square root for normals, the integer coverage search with exact tie rules, and a width proof whose largest intermediate is below 2⁵⁸ |
+
+## MA6: speed
+
+| Filter | Workers | 0.1.0 (ms) | Q24 (ms) | Ratio |
+|---|---:|---:|---:|---:|
+| BOX | 1 | 85.9 | 94.4 | 1.10× |
+| KAISER | 1 | 215.1 | 243.7 | 1.13× |
+| BOX | 16 | 40.1 | 36.6 | 0.91× |
+| KAISER | 16 | 53.8 | 48.9 | 0.91× |
+
+- **Most images:** about 10% slower on one thread, and about 9% faster with all cores.
+- **Normal maps are the exception:** up to 5.1× slower, for example `rock-normal` with `BOX` at 16 workers,
+  52 ms against 266 ms.
+- **The cause:** `IntegerPixels.sqrt` (`src/main/java/org/dynamisengine/texture/mip/IntegerPixels.java:121`)
+  is a 32-step bit-by-bit loop for every texel, followed by three 64-bit divisions.
+- **Why it isn't blocking:** it adds about 0.2 s to a 2K normal map, whose BC5 encoding takes longer. It
+  goes to M4 (below).
+
+## Noted for M4
+
+- **Faster exact normalization.** The integer square root should start from a close initial guess and
+  correct it with exact integer checks, and should divide once per texel instead of three times.
+  - A floating-point guess corrected to the exact floor root still gives identical bytes on any device.
+    If M4 uses one, the MA5 scan needs a narrowly stated exception for it.
+  - Otherwise use an integer Newton step seeded from a small table.
+- **The general one-thread cost** of 64-bit integer arithmetic (about 10–13%) is also M4's to recover,
+  together with dynamic row claiming and the Vector API.
 
 ## Final decision: MA4 passes under a per-level gate (CR28)
 
