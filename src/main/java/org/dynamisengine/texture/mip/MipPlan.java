@@ -20,6 +20,8 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
     int threshold, List<Level> levels) {
   /** Fixed-point weight of a constant-preserving row. */
   public static final int WEIGHT_ONE = 16384;
+  /** Fixed-point weight of a constant-preserving alpha-weighted row (Q24). */
+  public static final int WEIGHTED_ONE = 1 << 24;
   /** Largest squared normal length that maps to the positive-Z fallback. */
   public static final int NORMAL_FALLBACK_SQUARED = 3;
   /** Number of fractional bits in the coverage scale. */
@@ -60,14 +62,20 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
   public static final class Taps {
     final int[] indices;
     final int[] weights;
+    final int[] weighted;
 
     private Taps(AxisWeights raw) {
       indices = raw.indices();
-      weights = new int[indices.length];
-      double[] residuals = new double[indices.length];
-      int remaining = WEIGHT_ONE;
+      weights = quantize(raw.weights(), WEIGHT_ONE);
+      weighted = quantize(raw.weights(), WEIGHTED_ONE);
+    }
+
+    private static int[] quantize(double[] raw, int scale) {
+      int[] weights = new int[raw.length];
+      double[] residuals = new double[raw.length];
+      int remaining = scale;
       for (int i = 0; i < weights.length; i++) {
-        double exact = raw.weights()[i] * WEIGHT_ONE;
+        double exact = raw[i] * scale;
         weights[i] = (int) StrictMath.floor(exact + 0.5);
         remaining -= weights[i];
         residuals[i] = exact - weights[i];
@@ -88,9 +96,18 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
       for (int weight : weights) {
         negativeMass -= Math.min(0, weight);
       }
-      if (negativeMass > 4096) {
+      if (negativeMass > scale / 4) {
         throw new IllegalArgumentException("excess negative weight mass: " + negativeMass);
       }
+      return weights;
+    }
+
+    /** Exposes the signed Q24 weights for premultiplied colour and its divisor.
+     *
+     * @return read-only table in native integer order
+     */
+    public MemorySegment weightedWeights() {
+      return MemorySegment.ofArray(weighted).asReadOnly();
     }
 
     /** Exposes the mapped source coordinates as read-only native-order int32 values.

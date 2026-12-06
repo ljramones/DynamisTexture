@@ -19,6 +19,8 @@ class MipPlanTest {
     assertArrayEquals(new int[]{0, 1, 2}, row.indices().toArray(ValueLayout.JAVA_INT));
     assertArrayEquals(new int[]{5462, 5461, 5461}, row.weights().toArray(ValueLayout.JAVA_INT));
     assertArrayEquals(new int[]{16384}, last.vertical().getFirst().weights().toArray(ValueLayout.JAVA_INT));
+    assertArrayEquals(new int[]{5592406, 5592405, 5592405}, row.weightedWeights().toArray(ValueLayout.JAVA_INT));
+    assertTrue(row.weightedWeights().isReadOnly());
     assertTrue(row.weights().isReadOnly());
     assertTrue(row.indices().isReadOnly());
     assertThrows(UnsupportedOperationException.class, () -> plan.levels().clear());
@@ -32,6 +34,7 @@ class MipPlanTest {
     for (var level : plan.levels()) {
       for (var axis : java.util.List.of(level.horizontal(), level.vertical())) {
         for (var row : axis) {
+          assertEquals(1 << 24, Arrays.stream(row.weightedWeights().toArray(ValueLayout.JAVA_INT)).sum());
           assertEquals(16384, Arrays.stream(row.weights().toArray(ValueLayout.JAVA_INT)).sum());
         }
       }

@@ -42,6 +42,12 @@ public final class MipGenerator {
    * @return linear RGBA float levels with straight alpha
    */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator) {
+    return generate(image, settings, allocator, null);
+  }
+
+  /** Captures the signed vertical alpha sums for the MA4 visibility check. */
+  public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator,
+      java.util.List<double[]> filteredAlpha) {
     int workers = Math.min(settings.parallelism(), Runtime.getRuntime().availableProcessors());
     try (Arena shared = Arena.ofShared();
         ForkJoinPool pool = workers > 1 ? new ForkJoinPool(workers) : null) {
@@ -65,8 +71,12 @@ public final class MipGenerator {
         int dw = Math.max(1, w / 2);
         int dh = Math.max(1, h / 2);
         var raw = shared.allocate((long) dw * dh * 16, 4);
+        double[] sums = filteredAlpha == null ? null : new double[Math.multiplyExact(dw, dh)];
+        if (filteredAlpha != null) {
+          filteredAlpha.add(sums);
+        }
         downsample(previous, w, h, raw, dw, dh, weighted, !image.format().isFloat(),
-            settings, pool);
+            settings, pool, sums);
         var output = allocator.allocate(raw.byteSize(), 4);
         output.copyFrom(raw);
         if (settings.alphaCoverageThreshold().isPresent()) {
@@ -109,7 +119,8 @@ public final class MipGenerator {
   }
 
   private static void downsample(MemorySegment source, int sw, int sh, MemorySegment dest,
-      int dw, int dh, boolean weighted, boolean ldr, MipSettings settings, ForkJoinPool pool) {
+      int dw, int dh, boolean weighted, boolean ldr, MipSettings settings, ForkJoinPool pool,
+      double[] filteredAlpha) {
     var xs = AxisWeights.build(sw, dw, settings);
     var ys = AxisWeights.build(sh, dh, settings);
     int channels = weighted ? 7 : 4;
@@ -149,6 +160,9 @@ public final class MipGenerator {
             for (int c = 0; c < channels; c++) {
               sum[c] += taps.weights()[j] * horizontal.getAtIndex(FLOAT, index + c);
             }
+          }
+          if (filteredAlpha != null) {
+            filteredAlpha[y * dw + x] = sum[3];
           }
           long at = ((long) y * dw + x) * 16;
           for (int c = 0; c < 4; c++) {

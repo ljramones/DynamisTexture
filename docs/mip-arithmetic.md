@@ -37,34 +37,39 @@ Apply the X rows, then the Y rows. On each pass accumulate in tap order and use
 `(sum + 8192) >> 14`. Keep signed horizontal results. For straight channels
 clamp after the vertical pass. The next level reads the raw result before coverage correction.
 
-### Alpha weighting (CR24)
+### Alpha weighting (CR24 and CR25)
 
-For each colour channel form P = C × A as an exact unsigned 32-bit integer. Apply the
-X weights to P and store H = (Σ wP + 8192) >> 14 at product scale. For the Y pass
-let V = Σ wH. Its filtered product is V/W. Keep that fraction until division.
+For weighted RGB the plan quantizes the original normalized axis weights again at
+F = 2²⁴, using the same residual and tie rules. Upload both tables. Straight colour
+(including the zero-divisor fallback) and stored alpha use the original Q14 table.
 
-Use the signed, unclamped, filtered alpha as the divisor. In X retain the residual
-r = Σ wA − W × h alongside the usual rounded horizontal alpha h. In Y compute
-S = Σ wh and R = Σ wr. Then D = W × S + R is filtered alpha in units of 1/W².
-If D is zero use the straight colour. Otherwise divide V × W by D, round to nearest
-and clamp to [0,U]. For negative D, negate both operands before rounding. Output alpha
-itself follows the straight two-pass rule. Keeping r distinguishes a small nonzero
-divisor from a zero stored alpha, and preserves the colour of a single contributing texel.
+Form P = C × A exactly in unsigned 32 bits. For each X row store the three products
+H = floor((Σ fP + F/2)/F) and the exact alpha sum X = Σ fA. For each Y row let
+V = Σ fH. The numerator and divisor for straight colour now both have scale F.
+To represent the divisor exactly within signed 64 bits, split each X into
+h = floor(X/F) and r = X mod F, with 0 ≤ r < F. Accumulate S = Σ fh and R = Σ fr.
+The divisor is D = d + t/F with d = S + floor(R/F) and t = R mod F.
+
+If d and t are both zero, use the straight channel. Otherwise round V/D to nearest
+and clamp. Normalize the sign first, keeping the fractional part nonnegative. For
+positive V and D the rounded output reaches code k precisely when
+2V ≥ (2k−1)d + ceil((2k−1)t/F). The implementation starts with the clamped rounded
+quotient using d alone as an upper bound (65535 if d is zero), and uses this comparison
+to resolve any remaining half-code boundary. Thus V never needs an extra factor of F.
 
 ### Filter widths
 
-Each plan row certifies negative mass ≤ 4096, positive mass ≤ 20480 and absolute
-mass ≤ 24576. These bounds apply to every partial sum even for repeated edge indices.
-The table covers filter arithmetic. Coverage, normalisation, binary32 input and host
-buffer addressing have their own width proofs below.
+Both quantized tables certify negative weight mass ≤ scale/4, positive mass ≤ 5 scale/4
+and absolute mass ≤ 3 scale/2. These bounds include every partial sum, even with
+repeated mapped indices. The remaining sections cover normals, coverage and binary32.
 
-| Operation | Width | Bound and reason |
+| Operation | Width | Range or bound |
 |---|---|---|
-| Straight X and Y | signed 32 | The horizontal result is in [−16384,81919]. A vertical partial sum has magnitude ≤ 20480 × 81919 + 4096 × 16384, leaving room for the rounding bias. |
-| Form P | unsigned 32 | At most 65535² = 4294836225. Widen without sign extension when multiplying by a weight. |
-| Filter P, both passes | signed 64 | One identity tap can reach W × U². In X each partial sum has magnitude ≤ 20480 × U². After rounding, abs(H) ≤ ceil(1.25 × U²). In Y, abs(V) ≤ 24576 × ceil(1.25 × U²) < 2⁴⁷. |
-| Alpha residual and Y reduction | signed 32 | −8192 ≤ r ≤ 8191 and abs(R) ≤ 24576 × 8192. S has the straight Y bound. |
-| Final weighted division | signed 64 | abs(D) < 2⁴⁵ and abs(V × W) < 2⁶¹. Even an opaque identity sample has D = U × W². Both the sign correction and half-divisor rounding bias fit. |
+| Q14 straight X and Y | signed 32 | Horizontal values lie in [−16384,81919]. Vertical partial sums have magnitude ≤ 20480 × 81919 + 4096 × 16384, leaving room for the bias. |
+| Source product P | unsigned 32 | U² = 4294836225 at opaque white. Widen without sign extension before weighting. |
+| Q24 filtering of P | signed 64 | One identity tap reaches F × U². X partial sums have magnitude ≤ 1.25 F U²; abs(H) ≤ ceil(1.25 U²). Therefore abs(V) ≤ 1.5 F × ceil(1.25 U²) < 2⁵⁷. |
+| Q24 filtering of alpha | signed 64 | An identity tap on opaque alpha reaches F × U. abs(X) ≤ 1.25 F U; abs(h) ≤ 81919. abs(S) ≤ 1.5 F × 81919 and abs(R) < 1.5 F² < 2⁴⁹. Combining S with floor(R/F) gives abs(d) < 2⁴¹. |
+| Final weighted division | signed 64 | 2 abs(V) < 2⁵⁸. The largest half-code multiplier is 131069. Its products with abs(d) and t fit below 2⁵⁸ and 2⁴¹ respectively. Adding the bias, normalizing signs and comparing the rounded boundary fit signed 64 bits. |
 
 ## Normals
 

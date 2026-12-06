@@ -107,8 +107,8 @@ public final class MipGenerator {
       MemorySegment output, boolean weighted, boolean normal, ForkJoinPool pool) {
     try (Arena scratch = Arena.ofShared()) {
       long count = (long) dest.width() * source.height();
-      var straight = scratch.allocate(Math.multiplyExact(count, weighted ? 20 : 16), 4);
-      var products = weighted ? scratch.allocate(Math.multiplyExact(count, 24), 8) : null;
+      var straight = scratch.allocate(Math.multiplyExact(count, 16), 4);
+      var products = weighted ? scratch.allocate(Math.multiplyExact(count, 32), 8) : null;
       rows(source.height(), pool,
           y -> IntegerFilter.horizontal(src, source.width(), dest, y, straight, products));
       rows(dest.height(), pool,

@@ -13,15 +13,17 @@ import org.dynamisengine.texture.decode.ImageDecoders;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class PremultipliedMipTest {
-  @Test void leafBlueAt55By4MatchesReleasedCode68() throws Exception {
+  @ParameterizedTest @CsvSource({"BOX,55,4,68", "KAISER,50,21,214"})
+  void leafBlueMatchesReleasedCode(MipSettings.Filter filter, int x, int y, int expected)
+      throws Exception {
     var image = ImageDecoders.decode(Path.of("src/test/resources/fixtures/mip/plant-leaves.png"),
         DecodeOptions.defaults()).image();
-    var settings = new MipSettings(MipSettings.Filter.BOX, MipSettings.EdgeMode.CLAMP,
+    var settings = new MipSettings(filter, MipSettings.EdgeMode.CLAMP,
         true, OptionalDouble.of(0.5), false, 1);
     try (var arena = Arena.ofConfined()) {
       var old = org.dynamisengine.texture.mip.oracle.MipGenerator.generate(image, settings, arena);
@@ -29,7 +31,7 @@ class PremultipliedMipTest {
       var actual = Quantize.toRgba8(MipGenerator.generate(image, settings, arena), ColorSpace.SRGB);
       for (var chain : new MipChain[]{ref, actual}) {
         var mip = chain.levels().get(1);
-        assertEquals(68, mip.pixels().get(ValueLayout.JAVA_BYTE, 4 * mip.rowStride() + 55 * 4 + 2) & 255);
+        assertEquals(expected, mip.pixels().get(ValueLayout.JAVA_BYTE, y * mip.rowStride() + x * 4 + 2) & 255);
       }
     }
   }
