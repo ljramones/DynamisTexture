@@ -5,6 +5,7 @@
 - [Charter](charter.md) and [milestone roadmap](dynamistexture-roadmap.md)
 - [M2 work order, decisions and phase status](dynamistexture-m2-work-order.md)
 - [M2 chunk 1 review of the block API, decoders and references](dynamistexture-m2-chunk1-review.md)
+- [M2 chunk 2 review of the BC1–BC5 encoders and quality gates](dynamistexture-m2-chunk2-review.md)
 - [DynamisGPU brief for the texture connector and mip generation](dynamistexture-gpu-1-2-brief.md)
 - [M1 work order, decisions and phase status](dynamistexture-m1-work-order.md)
 - [M1 chunk 1 review and Phase 1b acceptance checks](dynamistexture-m1-chunk1-review.md)
