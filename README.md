@@ -1,6 +1,6 @@
 # DynamisTexture
 
-DynamisTexture will be the texture counterpart of MeshForge for the Dynamis engine. It turns source images
+DynamisTexture is the texture counterpart of MeshForge for the Dynamis engine. It turns source images
 into GPU-ready textures. That means decoding them, generating mipmaps, compressing them to GPU block
 formats and writing KTX2 containers.
 
@@ -8,7 +8,7 @@ It is a Layer 2 library, alongside MeshForge, DynamisGltf and Animis.
 
 ## Status
 
-M1 in progress. The library decodes PNG (including Adam7 and 16-bit samples), resolves colour
+Version 0.1.0 decodes PNG (including Adam7 and 16-bit samples), resolves colour
 declarations, and converts read-only image views to linear RGBA floats. Use
 `ImageDecoders.decode(path, DecodeOptions.defaults())` to read pixels and colour metadata.
 Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit interpretation even if colour metadata is unreadable. Stream input uses bounded native memory.
@@ -61,17 +61,17 @@ TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
 | Uploading textures and managing GPU residency | DynamisGPU |
 | Sampling and rendering | the Dynamis renderer |
 
-## Coordinates (planned)
+## Coordinates
 
 | | |
 |---|---|
-| Maven | `org.dynamisengine:dynamis-texture` |
+| Maven | `org.dynamisengine:dynamis-texture:0.1.0` |
 | Java module | `org.dynamisengine.texture` |
 | Requires | JDK 25, Maven 3.9+ |
 
-Releases will ship as GitHub release assets, not on Maven Central. Each release will have a Maven
-repository bundle (`dynamis-texture-<version>-maven.zip`) with an `install.sh`, plus `SHA256SUMS`.
-Consumers download the bundle, check its pinned SHA-256 and run `install.sh`.
+Install the parent and texture Maven bundles with their included installers. To reproduce the
+texture bundle locally, run `mvn -B clean verify` followed by `java tools/release/PackageRelease.java`.
+The ZIP and `SHA256SUMS` are written to `target/release/`. [0.1.0 release notes and installation](docs/releases/0.1.0.md)
 
 ## License
 
