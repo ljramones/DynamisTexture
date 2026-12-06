@@ -2,7 +2,7 @@
 
 Status: Issued 2026-12-05. It was extended the same day with the state-of-the-art milestones
 (M9–M16), which the owner approved, and with GPU acceleration through DynamisGPU (O5, M17).
-The owner approved O1–O5 and TD1–TD7 on 2026-12-05. TD8, from the M1 chunk 3 review, awaits the owner.
+The owner approved O1–O5 and TD1–TD7 on 2026-12-05, and TD8, from the M1 chunk 3 review, on 2026-12-06.
 [Charter](charter.md) · [M1 work order](dynamistexture-m1-work-order.md)
 
 | | |
@@ -40,15 +40,19 @@ and speed claims are measured, not asserted.
 
 ## Where it starts
 
-At `a1c3981`, Phases 0–3 of M1 are merged, with 751 tests and none skipped:
+At `8dbc836`, Phases 0–5 of M1 are merged, with 785 tests and none skipped:
 - the image model, with explicit pixel formats and colour spaces;
 - a PNG decoder that matches PngSuite and cross-checks against ImageIO, resolves colour chunks
   (including ICC classification), and is hardened against hostile files;
 - mip generation in linear light, with box and Kaiser filters, three edge modes, alpha weighting,
   alpha-coverage preservation and normal renormalization;
-- a KTX2 reader and writer that pass `ktx validate --warnings-as-errors`.
+- a KTX2 reader and writer that pass `ktx validate --warnings-as-errors`;
+- an eight-mode BC7 encoder and decoder. At `BEST`, the encoder trails bc7e.ispc's highest level by
+  0.18 dB on average, at 7.4× its single-thread time, and keeps binary alpha exact where bc7e.ispc
+  does not ([report](benchmarks/bc7-2026-12-06.md));
+- a PNG-to-KTX2 cooker with material usages and byte-identical output for any worker count.
 
-BC7 (Phases 4–5) is in progress.
+The 0.1.0 release (Phase 6) remains.
 
 ## Principles
 
@@ -96,7 +100,7 @@ BC7 (Phases 4–5) is in progress.
 | TD5 | Ownership of environment prefiltering | DynamisTexture provides deterministic offline functions for GGX specular prefiltering and spherical-harmonic irradiance. DynamisSky and the renderer decide when to call them and with what parameters. Prefiltering at runtime stays the renderer's job. | OK 2026-12-05 |
 | TD6 | Release numbering | 0.x at the end of each milestone. 1.0.0 when the desktop AAA set (M1–M4, M9–M12 and M17) is complete. | OK 2026-12-05 |
 | TD7 | GPU placement and output contract | **Placement:** a `dynamis-gpu-texture` connector inside DynamisGPU that depends on `dynamis-texture`, as `dynamis-gpu-noise` depends on fastnoiselitenouveau. DynamisTexture stays GPU-free, so it remains complete on the CPU for headless tools and GitHub-hosted CI. **Contract:** each GPU kernel meets DynamisGPU's "exact against a named CPU reference" bound, producing byte-identical output to DynamisTexture's CPU path at the same settings. Cooks are then reproducible whichever device ran them. A kernel that cannot be exact gets its own settings identity, so its output never shares a cache entry with CPU output, and it is limited to previews and runtime encoding. **Precedent:** MeshForge's RD4 and CLOD-4 use the same split. MeshForge supplies the CPU reference, DynamisGPU implements the kernels in its own repository, and a DynamisGPU test proves its output matches that reference. | OK 2026-12-05 |
-| TD8 | Block-compressed alpha when the source has none | **Sources without an alpha channel:** the encoder treats alpha as unused. It may decode alpha as 254 or 255, and doesn't count alpha error. That is what bc7e.ispc does, and it frees mode 6's p-bits for colour. **Sources with an alpha channel:** they keep exact guarantees. Opaque blocks decode to 255, and blocks whose alpha is only 0 and 255 keep it exactly, which bc7e.ispc does not do. **Renderers** take opacity from the material, not from sampling the alpha of a texture cooked without alpha. **Gain** on the M1 corpus, with the M1 search: 0.14 dB mean on the four albedo maps (0.44 dB on painted metal), and 0.54 dB and 4.7 dB on the two roughness maps. Normal maps were unchanged. The same rule applies to later block formats that store alpha. [Chunk 3 review](dynamistexture-m1-chunk3-review.md) | Recommended; awaiting owner |
+| TD8 | Block-compressed alpha when the source has none | **Sources without an alpha channel:** the encoder treats alpha as unused. It may decode alpha as 254 or 255, and doesn't count alpha error. That is what bc7e.ispc does, and it frees mode 6's p-bits for colour. **Sources with an alpha channel:** they keep exact guarantees. Opaque blocks decode to 255, and blocks whose alpha is only 0 and 255 keep it exactly, which bc7e.ispc does not do. **Renderers** take opacity from the material, not from sampling the alpha of a texture cooked without alpha. **Gain** on the M1 corpus, with the M1 search: 0.14 dB mean on the four albedo maps (0.44 dB on painted metal), and 0.54 dB and 4.7 dB on the two roughness maps. Normal maps were unchanged. The same rule applies to later block formats that store alpha. [Chunk 3 review](dynamistexture-m1-chunk3-review.md) | OK 2026-12-06 |
 
 ## Milestones
 
@@ -649,7 +653,7 @@ Q1, on a reference decoder for EXR, is settled by O3: OpenEXR's own tools verify
 
 | Milestone | Work order | Release | State |
 |---|---|---|---|
-| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | Phases 0–4 merged. Phase 5 resumed after the T-G1 stop ([chunk 3 review](dynamistexture-m1-chunk3-review.md)). |
+| M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | Phases 0–5 merged at `8dbc836` ([chunk 3 closeout review](dynamistexture-m1-chunk3-closeout-review.md)). Phase 6, the release, is next. |
 | M2. Every LDR slot | | 0.2.0 | Not started |
 | M3. HDR | | 0.3.0 | Not started |
 | M9. Perceptual quality | | 0.4.0 | Not started |
