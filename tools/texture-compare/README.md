@@ -23,6 +23,8 @@ Use `bc7 compare`, `bc7 java`, `bc7 native` and `bc7 build` with the arguments o
 
 The CSV reports exact SSE scaled by 35² for scalar planes, decoded-code PSNR and SSIM, coverage and alpha changes where applicable, and reconstructed normal angular errors. BC1/BC3 also report RGB PSNR under the NVIDIA and AMD colour models. The model check compares all stored channels against the pinned tool's unpacked PNGs for each model. [G2 results and normal angles](../../docs/benchmarks/bc45-g2-2026-12-06.md)
 
+For the colour gates, write one report per format and encoder to a common directory. Name the files `BC1-java-BEST.csv`, `BC1-rgbcx.csv` and `BC1-amd.csv`, and likewise for BC3. BC2 uses Java and AMD. Run `java tools/texture-compare/ColourGate.java REPORT_DIR` for the per-image gaps and gate verdict. [G1/G3 results and mode histograms](../../docs/benchmarks/bc123-2026-12-06.md)
+
 ## Reference builds
 
 Use the M1 native arm64 bc7enc_rdo v1.08 executable, at commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0`. The no-argument usage lists `-1`, `-3`, `-4`, `-5`, `-r` for rounded BC1/3 colour, `-f` for DX10 DDS, and `-b` to disable the black/transparent shortcut. D4 uses the defaults for search. Available settings include `-L0` through `-L18` for colour and `-hl`, `-h6`, `-h8` and `-hrN` for BC3–5 scalar search. [Pinned build transcript](../../docs/benchmarks/bc7-2026-12-06.md) · [Upstream usage](https://github.com/richgel999/bc7enc_rdo/blob/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0/test.cpp#L18)

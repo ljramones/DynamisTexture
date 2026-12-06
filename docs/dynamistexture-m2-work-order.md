@@ -68,9 +68,9 @@ Report once per chunk, listing every PR merged in it.
 | Alpha policy by format | **BC7:** as in M1. **BC1, `NONE`:** every input alpha must be 255. The encoder writes `BC1_RGB`, and may use three-colour entry 3 as opaque black. **BC1, `PRESERVE`:** every input alpha must be 0 or 255, or `IllegalArgumentException`. The encoder writes `BC1_RGBA`. Texels with alpha 0 use entry 3 of three-colour mode, and opaque blocks never do, so they decode to alpha 255. **BC2:** `PRESERVE` quantizes alpha to 4 bits (0 and 255 stay exact). `NONE` writes 15, which decodes to 255. **BC3:** `PRESERVE` keeps opaque blocks at 255 and binary-alpha blocks exact; the six-value mode makes both exact. `NONE` writes a constant-255 alpha block. **BC4 and BC5:** no alpha; the policy is ignored. |
 | Quality levels | **BC4, BC5 and BC3 alpha at `BEST`:** the optimal encoding under the metric for every block. The search is exhaustive over endpoint pairs and both modes, pruned only by bounds that provably keep the optimum. **BC1–BC3 colour at `BEST`:** both modes; cluster fit over every ordering along the principal axis; least-squares endpoint refinement; and an endpoint-neighbourhood search (±1 on each 5:6:5 component, repeated until nothing improves). Solid blocks use precomputed optimal single-colour tables. `BALANCED` and `FAST` search less. Document each level in `docs/bc-encoders.md`. |
 | Cook settings | `quality` (`BlockQuality`) replaces `bc7Quality`. `Format` becomes `AUTO` (the default), `BC1`, `BC2`, `BC3`, `BC4`, `BC4_SNORM`, `BC5`, `BC5_SNORM`, `BC7` or `RGBA8`. `identity()` spells the new names. Callers who mean "the slot's format" use `AUTO`. |
-| `AUTO` | **`COLOR` and `COLOR_CUTOUT`:** BC7. **`NORMAL`:** `BC5_SNORM`. **`DATA`:** BC4 when the decoded source has one channel, otherwise BC7. The result depends only on the settings and the decoded source, so it stays deterministic. |
+| `AUTO` | **`COLOR` and `COLOR_CUTOUT`:** BC7. **`NORMAL`:** `BC5` (UNORM), chosen by the owner on 2026-12-06 from Phase 2's evidence. **`DATA`:** BC4 when the decoded source has one channel, otherwise BC7. The result depends only on the settings and the decoded source, so it stays deterministic. |
 | Explicit formats in the cooker | **BC4, BC4 SNORM, BC5 and BC5 SNORM** need `NORMAL` or `DATA`, and are rejected for colour usages. BC4 stores channel 0, and BC5 stores channels 0 and 1; for `NORMAL`, those are X and Y of the unit normal. **BC1:** under `COLOR_CUTOUT`, the cooker sets each texel's alpha to 0 or 255 at `alphaThreshold` before encoding, so coverage is exact by construction. Under `COLOR`, a source with alpha other than 0 and 255 is rejected, with a message naming BC3 and BC7. |
-| Normal-map contract | **`BC5_SNORM` (default):** X and Y of the unit normal. The renderer reconstructs z = sqrt(max(0, 1 − x² − y²)). **`BC5` (UNORM):** stores (n + 1) / 2, and the renderer computes x = 2v − 1 before reconstructing. Both are documented in `docs/material-slots.md` (C4). |
+| Normal-map contract | **`BC5` (UNORM, the default):** stores (n + 1) / 2 for X and Y of the unit normal. The renderer computes x = 2v − 1 and y likewise, then reconstructs z = sqrt(max(0, 1 − x² − y²)). **`BC5_SNORM` (opt-in):** stores X and Y directly, and the renderer reconstructs z the same way. Both are documented in `docs/material-slots.md` (C4). **Why UNORM:** on the corpus's two normal maps it had lower mean angular error than SNORM, by 0.065° and 0.147°, because SNORM re-rounds the 8-bit source onto 255 levels ([evidence](benchmarks/bc45-g2-2026-12-06.md)). |
 | `COOK_VERSION` | 2, from Phase 4. Phase 5 changes cooked bytes again and re-records version 2's goldens without another bump, because version 2 has not shipped. It stays 2 once 0.2.0 ships. `docs/cook-versions.md` records each version's golden digests; version 1 is 0.1.0's. |
 | Mip arithmetic | Phase 4's specification replaces M1's "Filter arithmetic" decision and its transfer encodings for LDR images. `RGBA32_SFLOAT` stays reserved for HDR (M3). |
 | Corpus | M1's twelve images, unchanged. TOOL-1 moves the manifest to `tools/corpus/corpus.tsv`. The inputs for each format are in T2. |
@@ -227,6 +227,8 @@ SNORM.
 - **Normal-map evidence for C1:** report the angular error of `BC5_SNORM` and `BC5` at `BEST`, and of
   M1's BC7 at `BEST`, on both normal maps. If `BC5` beats `BC5_SNORM` on mean angular error by more than
   0.01° on both maps, say so in the PR. The owner may then change the `AUTO` default.
+  - **Outcome:** it did, by 0.065° and 0.147°. On 2026-12-06 the owner made `BC5` (UNORM) the
+    `NORMAL` default.
 
 ---
 
@@ -363,7 +365,7 @@ normal-map evidence confirms the `NORMAL` default, or the owner changes it.
 
 **C3. Goldens.**
 - `COOK_VERSION` stays 2, as Phase 4 set it.
-- Re-record the five goldens under `AUTO`, which moves the normal to `BC5_SNORM` and the roughness to
+- Re-record the five goldens under `AUTO`, which moves the normal to `BC5` and the roughness to
   BC4. Add two goldens: the leaf crop as a BC1 cut-out, and the 13×7 gradient, which has smooth
   alpha, as BC3.
 - The end-to-end check decodes with `BlockDecoder` and scores each golden's own gate metric. For the
@@ -399,7 +401,7 @@ As M1's Phase 6, with these changes:
 - Set the version to `0.2.0`. Write `docs/releases/0.2.0.md`, including the material-slot table and the
   normal-map contract.
 - Build the bundle twice, check that both builds are identical, and record the JDK.
-- Extend the consumer smoke test to cook a normal map to `BC5_SNORM` as well as the leaf to BC7. Both
+- Extend the consumer smoke test to cook a normal map to `BC5` as well as the leaf to BC7. Both
   must pass `ktx validate`.
 - Merge, tag `v0.2.0`, create the **draft** release, and stop (rule 13).
 - After the reviewer publishes, verify the public download and record it in a docs pull request. The
@@ -419,8 +421,8 @@ As M1's Phase 6, with these changes:
 | Phase | Items | PR | Merge commit | Notes |
 |---|---|---|---|---|
 | 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | `b1b68ee` | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
-| 2 | T2, E1, E2, G2 | [#12](https://github.com/ljramones/DynamisTexture/pull/12) | | G2 passed all 16 UNORM inputs. BC5 UNORM had lower mean angular error on both normals. [Evidence](benchmarks/bc45-g2-2026-12-06.md) |
-| 3 | E3, E4, G1, G3 | | | |
+| 2 | T2, E1, E2, G2 | [#12](https://github.com/ljramones/DynamisTexture/pull/12) | `058fba1` | G2 passed all 16 UNORM inputs. BC5 UNORM had lower mean angular error on both normals. [Evidence](benchmarks/bc45-g2-2026-12-06.md) |
+| 3 | E3, E4, G1, G3 | [#13](https://github.com/ljramones/DynamisTexture/pull/13) | | G1 and G3 passed on all 12 gated inputs. [Quality and histograms](benchmarks/bc123-2026-12-06.md) |
 | 4 | MA1–MA6 | | | |
 | 5 | C1–C5, T3, G4, G5 | | | |
 | 6 | Release 0.2.0 | | | |

@@ -1,0 +1,80 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** G1/G3 combine the independently scored reports. Exit 2 is a mandatory stop, 1 misses a target. */
+public final class ColourGate {
+  public static void main(String[] args) throws Exception {
+    Path reports = Path.of(args[0]);
+    var output = new ArrayList<String>();
+    output.add("format,image,metric,gated,java_best,rgbcx_L18,amd_highest,gap_db");
+    int verdict = 0;
+    for (String format : new String[]{"BC1", "BC3", "BC2"}) {
+      var ours = rows(reports.resolve(format + "-java-BEST.csv"));
+      var amd = rows(reports.resolve(format + "-amd.csv"));
+      var rgbcx = format.equals("BC2") ? Map.<String, String[]>of() : rows(reports.resolve(format + "-rgbcx.csv"));
+      if (!ours.keySet().equals(amd.keySet()) || (!format.equals("BC2") && !ours.keySet().equals(rgbcx.keySet()))) {
+        throw new IllegalArgumentException("source list differs between encoders for " + format);
+      }
+      int n = 0;
+      double sum = 0, worst = Double.NEGATIVE_INFINITY;
+      for (var e : ours.entrySet()) {
+        String image = e.getKey();
+        double java = score(e.getValue(), format);
+        double reference = score(amd.get(image), format);
+        String nativeScore = "";
+        if (!rgbcx.isEmpty()) {
+          double nativeValue = score(rgbcx.get(image), format);
+          nativeScore = Double.toString(nativeValue);
+          reference = Math.max(reference, nativeValue);
+        }
+        boolean gated = !format.equals("BC2") && !(format.equals("BC1") && (image.equals("fern") || image.equals("grass")));
+        double gap = java == reference ? 0 : reference - java;
+        if (gated) {
+          n++;
+          sum += gap;
+          worst = Math.max(worst, gap);
+        }
+        output.add(String.join(",", format, image, e.getValue()[5], Boolean.toString(gated),
+            Double.toString(java), nativeScore, amd.get(image)[6], Double.toString(gap)));
+      }
+      if (n > 0) {
+        if (n != (format.equals("BC1") ? 8 : 4)) {
+          throw new IllegalArgumentException("incomplete gate " + format);
+        }
+        double mean = sum / n;
+        System.out.println(format + " mean gap " + mean + " dB, maximum " + worst + " dB");
+        int status = mean > .3 || worst > .6 ? 2 : mean > .1 || worst > .3 ? 1 : 0;
+        verdict = Math.max(verdict, status);
+      }
+    }
+    Files.write(reports.resolve("colour-gates.csv"), output);
+    if (verdict != 0) {
+      System.exit(verdict);
+    }
+  }
+
+  private static double score(String[] row, String format) {
+    if (!row[5].equals(format.equals("BC1") ? "RGB" : "RGBA")) {
+      throw new IllegalArgumentException("incorrect metric for " + format);
+    }
+    double score = Double.parseDouble(row[6]);
+    if (Double.isNaN(score)) {
+      throw new IllegalArgumentException("invalid PSNR for " + row[0]);
+    }
+    return score;
+  }
+
+  private static Map<String, String[]> rows(Path csv) throws Exception {
+    var rows = new LinkedHashMap<String, String[]>();
+    for (var line : Files.readAllLines(csv).stream().skip(1).toList()) {
+      String[] fields = line.split(",", -1);
+      if (rows.put(fields[0], fields) != null) {
+        throw new IllegalArgumentException("duplicate row in " + csv);
+      }
+    }
+    return rows;
+  }
+}

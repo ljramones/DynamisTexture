@@ -56,8 +56,11 @@ public final class TextureReport {
             fields.addAll(List.of("exact_SSE_x1225", Long.toString(TextureMetrics.exact(input, blocks)),
                 number(quality.psnr()), number(quality.ssim()), "", "", "", "", "", "", ""));
           } else {
+            if (ours) {
+              verifyColourAlpha(input, pixels);
+            }
             var m = Metrics.measure(input.pixels(), pixels, w, w);
-            boolean rgba = input.alpha();
+            boolean rgba = input.format() == BlockFormat.BC2 || input.format() == BlockFormat.BC3;
             fields.addAll(List.of(rgba ? "RGBA" : "RGB", number(rgba ? m.rgbaPsnr() : m.rgbPsnr()),
                 number(m.rgbPsnr()), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
                 Long.toString(m.opaqueChanged()), Long.toString(m.binaryBlocksChanged()), Integer.toString(m.maxError())));
@@ -74,7 +77,7 @@ public final class TextureReport {
               long word = blocks.get(TextureMetrics.LE, p + bytes - 8);
               int a = (int) word & 65535, b = (int) (word >>> 16) & 65535;
               int indices = (int) (word >>> 32);
-              boolean black = (indices & (indices >>> 1) & 0x55555555) != 0;
+              boolean black = !input.alpha() && (indices & (indices >>> 1) & 0x55555555) != 0;
               if (ours && bytes == 16 && (a < b || (a == b && indices != 0))) {
                 throw new IllegalStateException("invalid BC2/3 endpoint order at " + p);
               }
@@ -113,6 +116,20 @@ public final class TextureReport {
       times.sort(Double::compare);
       int n = times.size();
       System.out.println("median seconds per image: " + (times.get((n - 1) / 2) + times.get(n / 2)) / 2);
+    }
+  }
+
+  private static void verifyColourAlpha(TextureInputs input, byte[] pixels) {
+    if (input.format() == BlockFormat.BC3) {
+      CorpusImage.verifyAlpha(input.pixels(), pixels, input.alpha());
+      return;
+    }
+    for (int i = 3; i < pixels.length; i += 4) {
+      int a = input.pixels()[i] & 255;
+      int expected = input.format() == BlockFormat.BC2 ? 17 * ((a * 15 + 127) / 255) : a;
+      if ((pixels[i] & 255) != expected) {
+        throw new IllegalStateException(input.stem() + " alpha contract failed at texel " + i / 4);
+      }
     }
   }
 
