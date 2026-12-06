@@ -50,7 +50,7 @@ public final class BlockEncoder {
    * @param format compression family
    * @param settings search and worker budget
    * @return read-only row-major blocks
-   * @throws UnsupportedOperationException if the chosen format has no encoder yet
+   * @throws IllegalArgumentException if the image conflicts with the format or alpha policy
    */
   public static MemorySegment encode(Image image, BlockFormat format, BlockSettings settings) {
     var vk = vkFormat(format, image, settings.alphaPolicy());
@@ -59,10 +59,8 @@ public final class BlockEncoder {
           () -> new ScalarSearch(settings.quality(), image.format().isSigned(),
               image.format().channels()));
     }
-    if (format != BlockFormat.BC7) {
-      throw new UnsupportedOperationException("encoding " + format + " is not implemented");
-    }
     return BlockDriver.encode(image, vk.blockBytes(), settings.parallelism(),
-        () -> new BlockSearch(settings));
+        () -> format == BlockFormat.BC7 ? new BlockSearch(settings)
+            : new ColourSearch(format, settings));
   }
 }

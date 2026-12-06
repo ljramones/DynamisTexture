@@ -1,9 +1,14 @@
 package org.dynamisengine.texture.bc;
 
-/** Treatment of alpha during block compression. */
+/** Contract for encoding stored alpha. BC4 and BC5 ignore this setting. */
 public enum AlphaPolicy {
-  /** Score and preserve alpha according to the selected block format. */
+  /** BC1 accepts binary alpha and preserves it exactly with the RGBA variant. BC2 rounds
+   * alpha to four bits, preserving zero and one. BC3 and BC7 preserve binary-alpha blocks
+   * exactly, including opaque blocks, and fit other alpha values during compression.
+   */
   PRESERVE,
-  /** Treat the texture as opaque. BC7 may reconstruct alpha as 254 or 255. */
+  /** BC1 and BC7 require opaque input. BC1 writes the RGB variant and may select opaque black.
+   * BC2 and BC3 write full alpha. BC7 omits alpha from its error and can decode to 254 or 255.
+   */
   NONE
 }

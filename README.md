@@ -16,6 +16,8 @@ Generate linear-light mip levels with `MipGenerator.generate(image, MipSettings.
 Use `Quantize.toRgba8(chain, ColorSpace.SRGB)` to produce eight-bit levels; alpha stays linear.
 
 On the 0.2.0-SNAPSHOT branch, encode an RGBA8 level with `BlockEncoder.encode(image, BlockFormat.BC7, settings)`, using `BlockSettings.defaults()` for balanced search. Get its Vulkan format with `BlockEncoder.vkFormat(BlockFormat.BC7, image, settings.alphaPolicy())`. `BlockDecoder.decode(vkFormat, blocks, width, height)` also reads BC1–BC5. BC4 returns one channel and BC5 returns two, preserving signedness. The cooker still produces cook version 1 bytes. [Block layouts](docs/bc-formats.md)
+RGBA8 levels can also use `BlockFormat.BC1`, `BC2` or `BC3`. BC1 preserves binary alpha, BC2 uses four bits per alpha and BC3 fits an interpolated alpha plane. [Colour encoder search](docs/bc-encoders.md#bc1-bc2-and-bc3-colour)
+
 For linear one- or two-channel levels use `BlockFormat.BC4` or `BlockFormat.BC5`. The input layout selects UNORM or SNORM. BEST minimizes exact-fraction scalar error independently for each channel. [Scalar encoder search](docs/bc-encoders.md)
 
 See the [BC7 encoder](docs/bc7-encoder.md) for quality levels and alpha guarantees.
