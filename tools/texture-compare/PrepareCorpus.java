@@ -78,7 +78,7 @@ public final class PrepareCorpus {
     return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
   }
 
-  private static byte[] png(byte[] raw, int channels) throws Exception {
+  static byte[] png(byte[] raw, int channels) throws Exception {
     var buffer = new ByteArrayOutputStream();
     var out = new DataOutputStream(buffer);
     out.writeLong(0x89504e470d0a1a0aL);

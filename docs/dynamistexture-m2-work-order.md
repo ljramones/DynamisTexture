@@ -1,7 +1,8 @@
 # Work order: DynamisTexture M2, every LDR material slot
 
 Status: Issued 2026-12-06. The same day, the owner added Phase 4: mip arithmetic that GPUs can reproduce
-exactly, which M17's GPU-2 needs.
+exactly, which M17's GPU-2 needs. Amended after the [chunk 1 review](dynamistexture-m2-chunk1-review.md)
+(CR20 and CR21, the G4 timing reference and the idle wait).
 
 | | |
 |---|---|
@@ -175,6 +176,7 @@ SNORM.
 **T2. `texture-compare`** (`tools/texture-compare/`, TOOL-2)
 - Grow T1 into the comparison tool, with a mode for each of BC1, BC2, BC3, BC4 and BC5, and a `bc7` mode
   that ports `bc7-compare`. Move the shared code out of `bc7-compare`, then delete that directory.
+  Keep Phase 1's bounded idle wait, which the owner requested, with its test (chunk 1 review).
   M1's commands keep working at the `v0.1.0` tag. Say so in the new tool's README and at the top of
   both M1 benchmark reports.
 - Move the corpus manifest to `tools/corpus/corpus.tsv` (TOOL-1), with its hashes unchanged.
@@ -379,6 +381,10 @@ normal-map evidence confirms the `NORMAL` default, or the owner changes it.
 - Write `docs/benchmarks/bc1-5-<date>.md` and a matching `.csv`.
 - **G4 (time, report only):** for each format, `BEST`'s single-thread median per image is at most 10×
   the faster reference's highest setting.
+  - Compressonator runs only in Docker (Phase 1), so its timings are unavailable. G4 compares against
+    bc7enc_rdo.
+  - BC2 and the SNORM formats have no timed reference; report their times without a ratio (chunk 1
+    review).
 - **G5 (curves):** quality and both timings for every level of every encoder, plus BC1 decoder
   robustness.
 
@@ -412,8 +418,8 @@ As M1's Phase 6, with these changes:
 
 | Phase | Items | PR | Merge commit | Notes |
 |---|---|---|---|---|
-| 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | [Merge record](https://github.com/ljramones/DynamisTexture/pull/11#event-merged) | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
-| 2 | T2, E1, E2, G2 | | | |
+| 1 | A1–A3, D1–D4, T1 | [#11](https://github.com/ljramones/DynamisTexture/pull/11) | `b1b68ee` | BC7 hashes preserved. All 12 new descriptors match KTX-Software 4.4.2. All 52 reference comparisons passed, with Compressonator V4.6.0 running in Linux Docker for quality. |
+| 2 | T2, E1, E2, G2 | [#12](https://github.com/ljramones/DynamisTexture/pull/12) | | G2 passed all 16 UNORM inputs. BC5 UNORM had lower mean angular error on both normals. [Evidence](benchmarks/bc45-g2-2026-12-06.md) |
 | 3 | E3, E4, G1, G3 | | | |
 | 4 | MA1–MA6 | | | |
 | 5 | C1–C5, T3, G4, G5 | | | |

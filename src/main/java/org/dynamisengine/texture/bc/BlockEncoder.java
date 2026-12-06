@@ -54,6 +54,11 @@ public final class BlockEncoder {
    */
   public static MemorySegment encode(Image image, BlockFormat format, BlockSettings settings) {
     var vk = vkFormat(format, image, settings.alphaPolicy());
+    if (format == BlockFormat.BC4 || format == BlockFormat.BC5) {
+      return BlockDriver.encode(image, vk.blockBytes(), settings.parallelism(),
+          () -> new ScalarSearch(settings.quality(), image.format().isSigned(),
+              image.format().channels()));
+    }
     if (format != BlockFormat.BC7) {
       throw new UnsupportedOperationException("encoding " + format + " is not implemented");
     }

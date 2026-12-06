@@ -1,19 +1,11 @@
 package org.dynamisengine.texture.bc;
 
-/** Search budget for block compression. BC7 considers all eight modes at every level. */
+/** Format-specific search budget. See {@code docs/bc-encoders.md} for each encoder's search. */
 public enum BlockQuality {
-  /** Fit one ranked partition per mode with one endpoint estimate. */
-  FAST(1, 1),
-  /** Fit three ranked partitions per mode with one least-squares refinement. */
-  BALANCED(3, 2),
-  /** Fit every legal partition per mode with up to three least-squares refinements. */
-  BEST(64, 4);
-
-  final int partitions;
-  final int iterations;
-
-  BlockQuality(int partitions, int iterations) {
-    this.partitions = partitions;
-    this.iterations = iterations;
-  }
+  /** Uses the smallest search budget. */
+  FAST,
+  /** Spends additional search effort to improve reconstruction quality. */
+  BALANCED,
+  /** Uses the most thorough search available for the format. */
+  BEST
 }

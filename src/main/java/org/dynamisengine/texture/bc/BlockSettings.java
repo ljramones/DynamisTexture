@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /** Search and execution policy for one compressed level.
  *
- * @param quality partition search and endpoint refinement budget
+ * @param quality format-specific search budget
  * @param alphaPolicy alpha reconstruction contract
  * @param parallelism maximum worker count
  */
