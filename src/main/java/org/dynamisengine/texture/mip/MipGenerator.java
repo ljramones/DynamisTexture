@@ -11,7 +11,7 @@ import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
 import org.dynamisengine.texture.image.PixelFormat;
 
-/** Builds reproducible linear UNORM16 levels using the CPU reference plan for GPU-2. */
+/** Builds reproducible linear Q24 levels using the CPU reference plan for GPU-2. */
 public final class MipGenerator {
   private MipGenerator() {}
 
@@ -44,7 +44,7 @@ public final class MipGenerator {
    * @param image source image
    * @param settings filter and material policy
    * @param allocator storage for all returned levels
-   * @return linear RGBA16_UNORM levels with straight alpha
+   * @return linear RGBA32_Q24 levels with straight alpha
    */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator) {
     var plan = plan(image.width(), image.height(), image.format(), image.colorSpace(), settings);
@@ -59,7 +59,7 @@ public final class MipGenerator {
           : IntegerCoverage.baseHits(base.pixels(), plan.threshold());
       MemorySegment previous = base.pixels();
       if (pool != null && plan.levels().size() > 1) {
-        previous = shared.allocate(previous.byteSize(), 2);
+        previous = shared.allocate(previous.byteSize(), 4);
         previous.copyFrom(base.pixels());
       }
       boolean weighted = settings.alphaWeighted() && image.format().hasAlpha()
@@ -68,9 +68,9 @@ public final class MipGenerator {
         var shape = plan.levels().get(i);
         var source = plan.levels().get(i - 1);
         long size = size(shape.width(), shape.height());
-        var raw = shared.allocate(size, 2);
+        var raw = shared.allocate(size, 4);
         downsample(previous, source, shape, raw, weighted, settings.normalMap(), pool);
-        var output = allocator.allocate(size, 2);
+        var output = allocator.allocate(size, 4);
         output.copyFrom(raw);
         if (plan.threshold() >= 0) {
           IntegerCoverage.preserve(output, plan.threshold(), hits, baseSize);
@@ -87,32 +87,32 @@ public final class MipGenerator {
    * @param image source image
    * @param settings material policy
    * @param allocator storage for the result
-   * @return full-resolution linear RGBA16_UNORM level
+   * @return full-resolution linear RGBA32_Q24 level
    */
   public static Image baseLevel(Image image, MipSettings settings, SegmentAllocator allocator) {
-    var pixels = allocator.allocate(size(image.width(), image.height()), 2);
+    var pixels = allocator.allocate(size(image.width(), image.height()), 4);
     IntegerPixels.expand(image, pixels, settings.normalMap());
     return level(image.width(), image.height(), pixels);
   }
 
   private static long size(int w, int h) {
-    return Math.multiplyExact((long) w * h, 8);
+    return Math.multiplyExact((long) w * h, 16);
   }
 
   private static Image level(int w, int h, MemorySegment pixels) {
-    return new Image(w, h, PixelFormat.RGBA16_UNORM, ColorSpace.LINEAR, w * 8L, pixels);
+    return new Image(w, h, PixelFormat.RGBA32_Q24, ColorSpace.LINEAR, w * 16L, pixels);
   }
 
   private static void downsample(MemorySegment src, MipPlan.Level source, MipPlan.Level dest,
       MemorySegment output, boolean weighted, boolean normal, ForkJoinPool pool) {
     try (Arena scratch = Arena.ofShared()) {
       long count = (long) dest.width() * source.height();
-      var straight = scratch.allocate(Math.multiplyExact(count, 16), 4);
-      var products = weighted ? scratch.allocate(Math.multiplyExact(count, 32), 8) : null;
+      int channels = weighted ? 7 : 4;
+      var intermediate = scratch.allocate(Math.multiplyExact(count, channels * 4L), 4);
       rows(source.height(), pool,
-          y -> IntegerFilter.horizontal(src, source.width(), dest, y, straight, products));
+          y -> IntegerFilter.horizontal(src, source.width(), dest, y, intermediate, channels));
       rows(dest.height(), pool,
-          y -> IntegerFilter.vertical(output, dest, y, straight, products, normal));
+          y -> IntegerFilter.vertical(output, dest, y, intermediate, channels, normal));
     }
   }
 

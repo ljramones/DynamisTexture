@@ -37,6 +37,8 @@ class MipOracleTest {
     long changed;
     int maxAlpha;
     long maxCoverage;
+    long invisible;
+    long cancelled;
     long exemptTexels;
     int exemptMax;
   }
@@ -71,14 +73,15 @@ class MipOracleTest {
     } finally {
       stats.forEach((p, s) -> System.out.printf(Locale.ROOT,
           "MA4 %s %s %s changed=%d/%d (%.8f%%) maxAlpha=%d maxCoverage=%d "
-          + "exemptTexels=%d exemptMax=%d%n", p.filter, p.edge, p.usage, s.changed, s.samples,
-          100.0 * s.changed / s.samples, s.maxAlpha, s.maxCoverage, s.exemptTexels, s.exemptMax));
+          + "exemptTexels=%d exemptMax=%d invisible=%d cancelled=%d%n", p.filter, p.edge, p.usage, s.changed, s.samples,
+          100.0 * s.changed / s.samples, s.maxAlpha, s.maxCoverage, s.exemptTexels, s.exemptMax, s.invisible, s.cancelled));
     }
   }
 
   private static void compareInputs(List<Case> cases, LinkedHashMap<Policy, Stats> stats)
       throws Exception {
     for (Case item : cases) {
+      System.out.println("MA4 input " + item.name);
       var image = ImageDecoders.decode(item.file, DecodeOptions.defaults()).image();
       var usages = new ArrayList<>(List.of(Usage.values()));
       usages.remove(item.typical);
@@ -116,7 +119,7 @@ class MipOracleTest {
     var settings = new MipSettings(p.filter, p.edge, !data,
         coverage ? OptionalDouble.of(0.5) : OptionalDouble.empty(), p.usage == Usage.NORMAL, 1);
     try (var arena = Arena.ofConfined()) {
-      var filteredAlpha = new ArrayList<double[]>();
+      var filteredAlpha = new ArrayList<org.dynamisengine.texture.mip.oracle.MipGenerator.Footprint>();
       boolean weighted = !data && src.format().hasAlpha();
       var old = org.dynamisengine.texture.mip.oracle.MipGenerator.generate(src, settings, arena,
           filteredAlpha);
@@ -140,25 +143,30 @@ class MipOracleTest {
             stats.changed++;
           }
           float oldWorking = old.levels().get(l).pixels().get(F32, i * 4);
-          int newWorking = current.levels().get(l).pixels().get(IntegerPixels.U16, i * 2) & 65535;
+          int newWorking = current.levels().get(l).pixels().get(IntegerPixels.Q24, i * 4);
           if (c == 3) {
             stats.maxAlpha = Math.max(stats.maxAlpha, delta);
             if (oldWorking >= 0.5) oldHits++;
-            if (newWorking >= 32768) newHits++;
+            if (newWorking >= IntegerPixels.UNIT / 2) newHits++;
           }
           double alpha = l == 0 ? old.levels().getFirst().pixels().get(F32, (i / 4 * 4 + 3) * 4)
-              : filteredAlpha.get(l - 1)[(int) (i / 4)];
-          boolean exempt = l > 0 && weighted && c < 3 && alpha < 1.0 / 510.0;
+              : filteredAlpha.get(l - 1).alpha()[(int) (i / 4)];
+          double kappa = l == 0 ? 0 : filteredAlpha.get(l - 1).kappa()[(int) (i / 4)];
+          boolean exempt = l > 0 && weighted && c < 3 && (alpha < 1.0 / 510.0 || kappa > 16);
           if (exempt) {
-            if (c == 0) stats.exemptTexels++;
+            if (c == 0) {
+              stats.exemptTexels++;
+              if (alpha < 1.0 / 510.0) stats.invisible++;
+              if (kappa > 16) stats.cancelled++;
+            }
             stats.exemptMax = Math.max(stats.exemptMax, delta);
           } else if (delta > 1) {
             fail(String.format(Locale.ROOT,
                 "MA4 stop: %s %dx%d %s %s %s %s level=%d (%dx%d) x=%d y=%d channel=%s "
-                + "v0.1.0=%d candidate=%d abs=%d oldWorking=%.12g newWorking=%d/65535 oracleRawAlpha=%.17g",
+                + "v0.1.0=%d candidate=%d abs=%d oldWorking=%.12g newWorking=%d/16777216 oracleRawAlpha=%.17g kappa=%.17g",
                 name, src.width(), src.height(), p.usage, p.filter, p.edge, src.colorSpace(),
                 l, a.width(), a.height(), i / 4 % a.width(), i / 4 / a.width(), "RGBA".charAt(c),
-                v, w, delta, oldWorking, newWorking, alpha));
+                v, w, delta, oldWorking, newWorking, alpha, kappa));
           }
         }
         if (coverage) {

@@ -56,8 +56,8 @@ class MipGeneratorTest {
     if (i.format() == PixelFormat.RGBA32_SFLOAT) {
       return i.pixels().get(LE, y*i.rowStride()+(4L*x+c)*4);
     }
-    assertEquals(PixelFormat.RGBA16_UNORM, i.format());
-    return (i.pixels().get(IntegerPixels.U16, y*i.rowStride()+(4L*x+c)*2) & 65535) / 65535.0;
+    assertEquals(PixelFormat.RGBA32_Q24, i.format());
+    return i.pixels().get(IntegerPixels.Q24, y*i.rowStride()+(4L*x+c)*4) * 0x1.0p-24;
   }
 
   @ParameterizedTest
@@ -110,8 +110,8 @@ class MipGeneratorTest {
       for (int c = 0; c<4; c++) {
         double expected = mean(src, c);
         for (int i = 0; i < levels.size(); i++) {
-          // Two rounded passes per level and the Q14 residual assignment on odd axes.
-          assertEquals(expected, mean(levels.get(i), c), (1 + 9 * i) / 65535.0);
+          // Two rounded passes per level and the Q24 residual assignment on odd axes.
+          assertEquals(expected, mean(levels.get(i), c), (1 + 9 * i) * 0x1.0p-24);
         }
       }
     }
@@ -131,7 +131,7 @@ class MipGeneratorTest {
     var src = new Image(2, 2, PixelFormat.R8_UNORM, ColorSpace.SRGB, 2,
         MemorySegment.ofArray(new byte[]{0, -1, -1, 0}));
     var chain = MipGenerator.generate(src, MipSettings.defaults());
-    assertEquals(32768 / 65535.0, sample(chain.levels().getLast(), 0, 0, 0));
+    assertEquals(0.5, sample(chain.levels().getLast(), 0, 0, 0));
     var packed = Quantize.toRgba8(chain, ColorSpace.SRGB).levels().getLast();
     assertEquals(ColorSpace.SRGB, packed.colorSpace());
     assertEquals(188, packed.pixels().get(ValueLayout.JAVA_BYTE, 0)&255);
@@ -158,13 +158,13 @@ class MipGeneratorTest {
     var last = MipGenerator.generate(src, MipSettings.defaults()).levels().getLast();
     assertEquals(0, sample(last, 0, 0, 0));
     assertEquals(1, sample(last, 0, 0, 1));
-    assertEquals(49152 / 65535.0, sample(last, 0, 0, 3));
+    assertEquals(0.75, sample(last, 0, 0, 3));
   }
 
   @Test void zeroAlphaUsesUnweightedColour() {
     var src = floats(2, 1, (x, y, c) -> c==0 ? x:0);
     var last = MipGenerator.generate(src, MipSettings.defaults()).levels().getLast();
-    assertEquals(32768 / 65535.0, sample(last, 0, 0, 0));
+    assertEquals(0.5, sample(last, 0, 0, 0));
   }
 
   static MipChain leaves(boolean coverage) throws Exception {
@@ -231,10 +231,10 @@ class MipGeneratorTest {
   @Test void oppositeNormalsUsePositiveZFallback() {
     var src = floats(2, 1, (x, y, c) -> c==0?x : c==3?x:.5);
     var last = MipGenerator.generate(src, settings(BOX, CLAMP, true, true, OptionalDouble.empty(), 1)).levels().getLast();
-    assertEquals(32768 / 65535.0, sample(last, 0, 0, 0));
-    assertEquals(32768 / 65535.0, sample(last, 0, 0, 1));
+    assertEquals(0.5, sample(last, 0, 0, 0));
+    assertEquals(0.5, sample(last, 0, 0, 1));
     assertEquals(1, sample(last, 0, 0, 2));
-    assertEquals(32768 / 65535.0, sample(last, 0, 0, 3));
+    assertEquals(0.5, sample(last, 0, 0, 3));
   }
 
   @ParameterizedTest @EnumSource(MipSettings.Filter.class)
@@ -255,7 +255,7 @@ class MipGeneratorTest {
   void mirrorPreservesLeftRightSymmetry(MipSettings.Filter filter) {
     var src = floats(29, 7, (x, y, c) -> ((Math.min(x, 28-x)*29+y*11+c*7)%53)/52.);
     for (Image level : MipGenerator.generate(src, policy(filter, MIRROR)).levels()) {
-      assertChannels(level, (x, y, c) -> sample(level, level.width() - 1 - x, y, c), 4.0 / 16384);
+      assertChannels(level, (x, y, c) -> sample(level, level.width() - 1 - x, y, c), 4.0 / (1 << 24));
     }
   }
 
@@ -266,7 +266,7 @@ class MipGeneratorTest {
   void constantSurvivesEachKernelAndEdge(MipSettings.Filter f, MipSettings.EdgeMode edge) {
     var src = floats(3, 9, (x, y, c) -> .25+c/8.);
     for (Image level : MipGenerator.generate(src, policy(f, edge)).levels()) {
-      assertChannels(level, (x, y, c) -> Math.round((0.25 + c / 8.0) * 65535) / 65535.0, 0);
+      assertChannels(level, (x, y, c) -> 0.25 + c / 8.0, 0);
     }
   }
 

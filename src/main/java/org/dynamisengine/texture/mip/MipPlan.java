@@ -13,17 +13,15 @@ import org.dynamisengine.texture.internal.color.Transfer;
  * @param format source layout
  * @param colorSpace source transfer function
  * @param settings source interpretation, filter and execution policy
- * @param threshold minimum passing UNORM16 alpha, or −1 when coverage correction is disabled
+ * @param threshold minimum passing Q24 alpha, or −1 when coverage correction is disabled
  * @param levels ordered output sizes and tap rows
  */
 public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings settings,
     int threshold, List<Level> levels) {
   /** Fixed-point weight of a constant-preserving row. */
-  public static final int WEIGHT_ONE = 16384;
-  /** Fixed-point weight of a constant-preserving alpha-weighted row (Q24). */
-  public static final int WEIGHTED_ONE = 1 << 24;
-  /** Largest squared normal length that maps to the positive-Z fallback. */
-  public static final int NORMAL_FALLBACK_SQUARED = 3;
+  public static final int WEIGHT_ONE = 1 << 24;
+  /** Squared length at which a normal has no direction. */
+  public static final int NORMAL_FALLBACK_SQUARED = 0;
   /** Number of fractional bits in the coverage scale. */
   public static final int COVERAGE_BITS = 22;
 
@@ -37,7 +35,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
     Objects.requireNonNull(colorSpace);
     Objects.requireNonNull(settings);
     levels = List.copyOf(levels);
-    if (levels.isEmpty() || format.isSigned() || threshold < -1 || threshold > 65535) {
+    if (levels.isEmpty() || format.isSigned() || threshold < -1 || threshold > WEIGHT_ONE) {
       throw new IllegalArgumentException("invalid mip plan");
     }
   }
@@ -62,12 +60,10 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
   public static final class Taps {
     final int[] indices;
     final int[] weights;
-    final int[] weighted;
 
     private Taps(AxisWeights raw) {
       indices = raw.indices();
       weights = quantize(raw.weights(), WEIGHT_ONE);
-      weighted = quantize(raw.weights(), WEIGHTED_ONE);
     }
 
     private static int[] quantize(double[] raw, int scale) {
@@ -102,14 +98,6 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
       return weights;
     }
 
-    /** Exposes the signed Q24 weights for premultiplied colour and its divisor.
-     *
-     * @return read-only table in native integer order
-     */
-    public MemorySegment weightedWeights() {
-      return MemorySegment.ofArray(weighted).asReadOnly();
-    }
-
     /** Exposes the mapped source coordinates as read-only native-order int32 values.
      *
      * @return read-only table in native integer order
@@ -118,7 +106,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
       return MemorySegment.ofArray(indices).asReadOnly();
     }
 
-    /** Exposes the signed Q14 weights as read-only native-order int32 values.
+    /** Exposes the signed Q24 weights as read-only native-order int32 values.
      *
      * @return read-only table in native integer order
      */
@@ -127,7 +115,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
     }
   }
 
-  /** Exposes the read-only int32 sRGB8 to linear UNORM16 conversion table.
+  /** Exposes the read-only int32 sRGB8 to linear Q24 conversion table.
    *
    * @return read-only table in native integer order
    */
@@ -135,7 +123,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
     return MemorySegment.ofArray(FROM_8).asReadOnly();
   }
 
-  /** Exposes the read-only int32 sRGB16 to linear UNORM16 conversion table.
+  /** Exposes the read-only int32 sRGB16 to linear Q24 conversion table.
    *
    * @return read-only table in native integer order
    */
@@ -143,7 +131,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
     return MemorySegment.ofArray(FROM_16).asReadOnly();
   }
 
-  /** Exposes the read-only int32 thresholds for encoding linear UNORM16 to sRGB8.
+  /** Exposes the read-only int32 thresholds for encoding linear Q24 to sRGB8.
    *
    * @return read-only table in native integer order
    */
@@ -165,7 +153,7 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
       h = dh;
     }
     int threshold = settings.alphaCoverageThreshold().isEmpty() ? -1
-        : (int) StrictMath.ceil(settings.alphaCoverageThreshold().getAsDouble() * 65535);
+        : (int) StrictMath.ceil(settings.alphaCoverageThreshold().getAsDouble() * WEIGHT_ONE);
     return new MipPlan(format, space, settings, threshold, levels);
   }
 
@@ -180,18 +168,25 @@ public record MipPlan(PixelFormat format, ColorSpace colorSpace, MipSettings set
   private static int[] eotf(int max) {
     int[] table = new int[max + 1];
     for (int i = 0; i <= max; i++) {
-      table[i] = (int) StrictMath.floor(Transfer.srgbToLinear((double) i / max) * 65535 + 0.5);
+      table[i] = (int) StrictMath.floor(Transfer.srgbToLinear((double) i / max) * WEIGHT_ONE + 0.5);
     }
     return table;
   }
 
   private static int[] thresholds() {
     int[] table = new int[255];
-    int next = 1;
-    for (int i = 0; i <= 65535 && next <= 255; i++) {
-      if (Transfer.linearToSrgb8(i / 65535.0) == next) {
-        table[next++ - 1] = i;
+    for (int code = 1; code <= 255; code++) {
+      int low = 0;
+      int high = WEIGHT_ONE;
+      while (low < high) {
+        int mid = (low + high) >>> 1;
+        if (Transfer.linearToSrgb8((double) mid / WEIGHT_ONE) >= code) {
+          high = mid;
+        } else {
+          low = mid + 1;
+        }
       }
+      table[code - 1] = low;
     }
     return table;
   }

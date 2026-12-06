@@ -12,7 +12,7 @@ public final class Quantize {
 
   /** Encodes colour using the requested transfer function and keeps alpha linear.
    *
-   * @param chain linear RGBA16_UNORM mip levels
+   * @param chain linear RGBA32_Q24 mip levels
    * @param target colour space for the quantized levels
    * @return new levels in the chain's allocator
    */
@@ -22,14 +22,14 @@ public final class Quantize {
     }
     var levels = new ArrayList<Image>();
     for (Image level : chain.levels()) {
-      if (level.format() != PixelFormat.RGBA16_UNORM || level.colorSpace() != ColorSpace.LINEAR) {
-        throw new IllegalArgumentException("chain must contain linear RGBA16_UNORM levels");
+      if (level.format() != PixelFormat.RGBA32_Q24 || level.colorSpace() != ColorSpace.LINEAR) {
+        throw new IllegalArgumentException("chain must contain linear RGBA32_Q24 levels");
       }
       long stride = level.width() * 4L;
       var output = chain.allocator().allocate(stride * level.height(), 1);
       for (int y = 0; y < level.height(); y++) {
         for (long c = 0; c < stride; c++) {
-          int value = level.pixels().get(IntegerPixels.U16, y * level.rowStride() + 2 * c) & 65535;
+          int value = level.pixels().get(IntegerPixels.Q24, y * level.rowStride() + 4 * c);
           int code = target == ColorSpace.SRGB && c % 4 < 3
               ? IntegerPixels.srgb8(value) : IntegerPixels.unorm8(value);
           output.set(ValueLayout.JAVA_BYTE, y * stride + c, (byte) code);

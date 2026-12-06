@@ -65,8 +65,12 @@ public final class Images {
       int code = Byte.toUnsignedInt(pixels.get(ValueLayout.JAVA_BYTE, offset));
       return (float) (srgb ? Transfer.fromSrgb8(code) : code / 255.0);
     }
-    double value = image.format().isFloat() ? pixels.get(F32, offset)
-        : Short.toUnsignedInt(pixels.get(U16, offset)) / 65535.0;
+    double value = switch (image.format()) {
+      case RGBA32_SFLOAT -> pixels.get(F32, offset);
+      case RGBA32_Q24 -> pixels.get(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN),
+          offset) * 0x1.0p-24;
+      default -> Short.toUnsignedInt(pixels.get(U16, offset)) / 65535.0;
+    };
     return (float) (srgb ? Transfer.srgbToLinear(value) : value);
   }
 }

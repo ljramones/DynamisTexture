@@ -8,10 +8,10 @@ import org.dynamisengine.texture.image.Image;
 
 /** Integer-only operations shared by base conversion, both filter passes and quantization. */
 final class IntegerPixels {
-  static final int UNIT = 65535;
-  static final ValueLayout.OfShort U16 =
+  static final int UNIT = 1 << 24;
+  private static final ValueLayout.OfShort U16 =
       ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
-  private static final ValueLayout.OfInt BITS =
+  static final ValueLayout.OfInt Q24 =
       ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
 
   private IntegerPixels() {}
@@ -25,7 +25,7 @@ final class IntegerPixels {
     for (int y = 0; y < source.height(); y++) {
       for (int x = 0; x < source.width(); x++) {
         long src = y * source.rowStride() + (long) x * format.bytesPerPixel();
-        long dst = ((long) y * source.width() + x) * 8;
+        long dst = ((long) y * source.width() + x) * 16;
         for (int c = 0; c < 4; c++) {
           int value;
           if (c == 3 && !format.hasAlpha()) {
@@ -35,22 +35,44 @@ final class IntegerPixels {
           } else {
             int channel = format.channels() == 1 ? 0 : c;
             long at = src + channel * format.bytesPerChannel();
+            boolean transfer = srgb && c < 3;
             if (format.bytesPerChannel() == 1) {
               int b = source.pixels().get(ValueLayout.JAVA_BYTE, at) & 255;
-              value = srgb && c < 3 ? MipPlan.FROM_8[b] : b * 257;
+              value = transfer ? MipPlan.FROM_8[b] : linear(b, 255);
+            } else if (format.bytesPerChannel() == 2) {
+              int v = source.pixels().get(U16, at) & 65535;
+              value = transfer ? MipPlan.FROM_16[v] : linear(v, 65535);
             } else {
-              int v = format.isFloat() ? fromBits(source.pixels().get(BITS, at))
-                  : source.pixels().get(U16, at) & UNIT;
-              value = srgb && c < 3 ? MipPlan.FROM_16[v] : v;
+              int word = source.pixels().get(Q24, at);
+              int v = format.isFloat() ? fromBits(word) : Math.clamp(word, 0, UNIT);
+              value = transfer ? decodeWideSrgb(v) : v;
             }
           }
-          output.set(U16, dst + 2 * c, (short) value);
+          assert value >= 0 && value <= UNIT;
+          output.set(Q24, dst + 4 * c, value);
         }
         if (normal) {
           normalize(output, dst);
         }
       }
     }
+  }
+
+  private static int linear(int code, int max) {
+    long scaled = (long) code * UNIT + max / 2;
+    assert scaled >= 0 && scaled < (1L << 40);
+    return (int) (scaled / max);
+  }
+
+  private static int decodeWideSrgb(int code) {
+    long position = (long) code * 65535;
+    int lo = (int) (position >> 24);
+    int fraction = (int) (position & (UNIT - 1));
+    if (fraction == 0) {
+      return MipPlan.FROM_16[lo];
+    }
+    int span = MipPlan.FROM_16[lo + 1] - MipPlan.FROM_16[lo];
+    return MipPlan.FROM_16[lo] + (int) (((long) span * fraction + UNIT / 2) >> 24);
   }
 
   private static int fromBits(int bits) {
@@ -60,33 +82,39 @@ final class IntegerPixels {
     if (bits >= 0x3f800000) {
       return UNIT;
     }
-    int shift = 150 - (bits >>> 23);
-    if (shift > 40) {
+    int shift = 126 - (bits >>> 23);
+    if (shift > 24) {
       return 0;
     }
-    long product = ((bits & 0x7fffff) | 0x800000) * (long) UNIT;
-    return (int) ((product + (1L << (shift - 1))) >> shift);
+    int significand = (bits & 0x7fffff) | 0x800000;
+    return shift == 0 ? significand : (int) ((significand + (1L << (shift - 1))) >> shift);
   }
 
   static void normalize(MemorySegment pixels, long at) {
     int x = signed(pixels, at);
-    int y = signed(pixels, at + 2);
-    int z = signed(pixels, at + 4);
+    int y = signed(pixels, at + 4);
+    int z = signed(pixels, at + 8);
     long square = (long) x * x + (long) y * y + (long) z * z;
-    if (square <= MipPlan.NORMAL_FALLBACK_SQUARED) {
-      pixels.set(U16, at, (short) 32768);
-      pixels.set(U16, at + 2, (short) 32768);
-      pixels.set(U16, at + 4, (short) UNIT);
+    assert square >= 0 && square <= 3L * UNIT * UNIT;
+    if (square == MipPlan.NORMAL_FALLBACK_SQUARED) {
+      pixels.set(Q24, at, UNIT / 2);
+      pixels.set(Q24, at + 4, UNIT / 2);
+      pixels.set(Q24, at + 8, UNIT);
     } else {
-      long length = sqrt(square << 28);
-      pixels.set(U16, at, component(x, length));
-      pixels.set(U16, at + 2, component(y, length));
-      pixels.set(U16, at + 4, component(z, length));
+      int shift = Math.min(24, (Long.numberOfLeadingZeros(square) - 1) / 2);
+      long radicand = square << (2 * shift);
+      assert radicand > 0 && (radicand >> (2 * shift)) == square;
+      long length = sqrt(radicand);
+      pixels.set(Q24, at, component(x, length, shift));
+      pixels.set(Q24, at + 4, component(y, length, shift));
+      pixels.set(Q24, at + 8, component(z, length, shift));
     }
   }
 
   private static int signed(MemorySegment pixels, long at) {
-    return 2 * (pixels.get(U16, at) & UNIT) - UNIT;
+    int value = pixels.get(Q24, at);
+    assert value >= 0 && value <= UNIT;
+    return (value << 1) - UNIT;
   }
 
   private static long sqrt(long n) {
@@ -107,18 +135,22 @@ final class IntegerPixels {
     return root;
   }
 
-  private static short component(int v, long length) {
-    long numerator = (length + v * 16384) * UNIT;
-    return (short) Math.clamp((numerator + length) / (length * 2), 0, UNIT);
+  private static int component(int v, long length, int shift) {
+    long numerator = (length + ((long) v << shift)) * UNIT + length;
+    assert numerator >= 0 && numerator < (1L << 58);
+    return Math.clamp(numerator / (length * 2), 0, UNIT);
   }
 
   static int unorm8(int value) {
-    return (255 * value + 32767) / UNIT;
+    assert value >= 0 && value <= UNIT;
+    return (int) ((255L * value + UNIT / 2) >> 24);
   }
 
   static int snorm8(int value) {
-    int signed = 2 * value - UNIT;
-    return Integer.signum(signed) * ((127 * Math.abs(signed) + 32767) / UNIT);
+    assert value >= 0 && value <= UNIT;
+    int signed = (value << 1) - UNIT;
+    int magnitude = (int) ((127L * Math.abs(signed) + UNIT / 2) >> 24);
+    return signed < 0 ? -magnitude : magnitude;
   }
 
   static int srgb8(int value) {

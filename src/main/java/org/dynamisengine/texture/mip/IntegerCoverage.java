@@ -11,8 +11,8 @@ final class IntegerCoverage {
 
   static long count(MemorySegment pixels, int threshold, int scale) {
     long count = 0;
-    for (long at = 6; at < pixels.byteSize(); at += 8) {
-      if (scaled(pixels.get(IntegerPixels.U16, at) & 65535, scale) >= threshold) {
+    for (long at = 12; at < pixels.byteSize(); at += 16) {
+      if (scaled(pixels.get(IntegerPixels.Q24, at), scale) >= threshold) {
         count++;
       }
     }
@@ -24,11 +24,12 @@ final class IntegerCoverage {
   }
 
   private static int scaled(int alpha, int scale) {
-    return (int) Math.min(65535, ((long) alpha * scale + ONE / 2) >> MipPlan.COVERAGE_BITS);
+    assert alpha >= 0 && alpha <= IntegerPixels.UNIT && scale >= 0 && scale <= 4 * ONE;
+    return (int) Math.min(IntegerPixels.UNIT, ((long) alpha * scale + ONE / 2) >> MipPlan.COVERAGE_BITS);
   }
 
   static void preserve(MemorySegment pixels, int threshold, long baseHits, long baseSize) {
-    var numerator = BigInteger.valueOf(pixels.byteSize() / 8)
+    var numerator = BigInteger.valueOf(pixels.byteSize() / 16)
         .multiply(BigInteger.valueOf(baseHits));
     var qr = numerator.divideAndRemainder(BigInteger.valueOf(baseSize));
     long whole = qr[0].longValueExact();
@@ -58,9 +59,9 @@ final class IntegerCoverage {
         }
       }
     }
-    for (long at = 6; at < pixels.byteSize(); at += 8) {
-      int value = scaled(pixels.get(IntegerPixels.U16, at) & 65535, best);
-      pixels.set(IntegerPixels.U16, at, (short) value);
+    for (long at = 12; at < pixels.byteSize(); at += 16) {
+      int value = scaled(pixels.get(IntegerPixels.Q24, at), best);
+      pixels.set(IntegerPixels.Q24, at, value);
     }
   }
 }

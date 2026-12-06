@@ -45,9 +45,12 @@ public final class MipGenerator {
     return generate(image, settings, allocator, null);
   }
 
-  /** Captures the signed vertical alpha sums for the MA4 visibility check. */
+  /** Oracle observations before output clamping or coverage correction. */
+  public record Footprint(double[] alpha, double[] kappa) {}
+
+  /** Captures signed vertical alpha and the conditioning of the real 2D footprint. */
   public static MipChain generate(Image image, MipSettings settings, SegmentAllocator allocator,
-      java.util.List<double[]> filteredAlpha) {
+      java.util.List<Footprint> filteredAlpha) {
     int workers = Math.min(settings.parallelism(), Runtime.getRuntime().availableProcessors());
     try (Arena shared = Arena.ofShared();
         ForkJoinPool pool = workers > 1 ? new ForkJoinPool(workers) : null) {
@@ -71,7 +74,8 @@ public final class MipGenerator {
         int dw = Math.max(1, w / 2);
         int dh = Math.max(1, h / 2);
         var raw = shared.allocate((long) dw * dh * 16, 4);
-        double[] sums = filteredAlpha == null ? null : new double[Math.multiplyExact(dw, dh)];
+        int count = Math.multiplyExact(dw, dh);
+        var sums = filteredAlpha == null ? null : new Footprint(new double[count], new double[count]);
         if (filteredAlpha != null) {
           filteredAlpha.add(sums);
         }
@@ -120,22 +124,26 @@ public final class MipGenerator {
 
   private static void downsample(MemorySegment source, int sw, int sh, MemorySegment dest,
       int dw, int dh, boolean weighted, boolean ldr, MipSettings settings, ForkJoinPool pool,
-      double[] filteredAlpha) {
+      Footprint observation) {
     var xs = AxisWeights.build(sw, dw, settings);
     var ys = AxisWeights.build(sh, dh, settings);
     int channels = weighted ? 7 : 4;
     try (Arena scratch = Arena.ofShared()) {
       var horizontal = scratch.allocate((long) dw * sh * channels * 4, 4);
+      var mass = observation != null && weighted
+          ? scratch.allocate((long) dw * sh * 16, 8) : null;
       rows(sh, pool, y -> {
         double[] sum = new double[channels];
         for (int x = 0; x < dw; x++) {
           Arrays.fill(sum, 0);
+          double absolute = 0;
           AxisWeights taps = xs[x];
           for (int j = 0; j < taps.indices().length; j++) {
             long at = ((long) y * sw + taps.indices()[j]) * 16;
             double weight = taps.weights()[j];
             double alpha = source.get(FLOAT, at + 12);
             sum[3] += weight * alpha;
+            if (mass != null) absolute += Math.abs(weight) * alpha;
             for (int c = 0; c < 3; c++) {
               double colour = source.get(FLOAT, at + 4 * c);
               sum[c] += weight * colour;
@@ -143,6 +151,11 @@ public final class MipGenerator {
                 sum[4 + c] += weight * (colour * alpha);
               }
             }
+          }
+          if (mass != null) {
+            long at = ((long) y * dw + x) * 16;
+            mass.set(ValueLayout.JAVA_DOUBLE, at, sum[3]);
+            mass.set(ValueLayout.JAVA_DOUBLE, at + 8, absolute);
           }
           long index = ((long) y * dw + x) * channels;
           for (int c = 0; c < channels; c++) {
@@ -155,14 +168,22 @@ public final class MipGenerator {
         AxisWeights taps = ys[y];
         for (int x = 0; x < dw; x++) {
           Arrays.fill(sum, 0);
+          double signed = 0, absolute = 0;
           for (int j = 0; j < taps.indices().length; j++) {
+            if (mass != null) {
+              long at = ((long) taps.indices()[j] * dw + x) * 16;
+              signed += taps.weights()[j] * mass.get(ValueLayout.JAVA_DOUBLE, at);
+              absolute += Math.abs(taps.weights()[j]) * mass.get(ValueLayout.JAVA_DOUBLE, at + 8);
+            }
             long index = ((long) taps.indices()[j] * dw + x) * channels;
             for (int c = 0; c < channels; c++) {
               sum[c] += taps.weights()[j] * horizontal.getAtIndex(FLOAT, index + c);
             }
           }
-          if (filteredAlpha != null) {
-            filteredAlpha[y * dw + x] = sum[3];
+          if (observation != null) {
+            int pixel = y * dw + x;
+            observation.alpha()[pixel] = sum[3];
+            observation.kappa()[pixel] = absolute == 0 ? 0 : absolute / Math.abs(signed);
           }
           long at = ((long) y * dw + x) * 16;
           for (int c = 0; c < 4; c++) {

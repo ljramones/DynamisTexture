@@ -18,21 +18,28 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class PremultipliedMipTest {
-  @ParameterizedTest @CsvSource({"BOX,55,4,68", "KAISER,50,21,214"})
-  void leafBlueMatchesReleasedCode(MipSettings.Filter filter, int x, int y, int expected)
+  @ParameterizedTest @CsvSource({"BOX,1,55,4,2,68,1.0", "KAISER,1,50,21,2,214,172.89075916167", "KAISER,2,22,26,1,3,16.172672730691"})
+  void leafStopTexels(MipSettings.Filter filter, int level, int x, int y, int channel, int expected, double expectedKappa)
       throws Exception {
     var image = ImageDecoders.decode(Path.of("src/test/resources/fixtures/mip/plant-leaves.png"),
         DecodeOptions.defaults()).image();
     var settings = new MipSettings(filter, MipSettings.EdgeMode.CLAMP,
         true, OptionalDouble.of(0.5), false, 1);
     try (var arena = Arena.ofConfined()) {
-      var old = org.dynamisengine.texture.mip.oracle.MipGenerator.generate(image, settings, arena);
+      var observations = new java.util.ArrayList<org.dynamisengine.texture.mip.oracle.MipGenerator.Footprint>();
+      var old = org.dynamisengine.texture.mip.oracle.MipGenerator.generate(image, settings, arena, observations);
       var ref = org.dynamisengine.texture.mip.oracle.Quantize.toRgba8(old, ColorSpace.SRGB);
       var actual = Quantize.toRgba8(MipGenerator.generate(image, settings, arena), ColorSpace.SRGB);
-      for (var chain : new MipChain[]{ref, actual}) {
-        var mip = chain.levels().get(1);
-        assertEquals(expected, mip.pixels().get(ValueLayout.JAVA_BYTE, y * mip.rowStride() + x * 4 + 2) & 255);
-      }
+      var mip = actual.levels().get(level);
+      long at = y * mip.rowStride() + x * 4L + channel;
+      int oracle = ref.levels().get(level).pixels().get(ValueLayout.JAVA_BYTE, at) & 255;
+      int candidate = mip.pixels().get(ValueLayout.JAVA_BYTE, at) & 255;
+      double kappa = observations.get(level - 1).kappa()[y * mip.width() + x];
+      System.out.printf(java.util.Locale.ROOT, "PIN %s %d (%d,%d) oracle=%d candidate=%d kappa=%.14g%n",
+          filter, level, x, y, oracle, candidate, kappa);
+      assertEquals(expectedKappa, kappa, 1e-10);
+      assertEquals(expected, oracle);
+      assertEquals(expected, candidate);
     }
   }
 
