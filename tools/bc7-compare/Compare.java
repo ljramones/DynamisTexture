@@ -35,6 +35,7 @@ public final class Compare {
       for (var entry : corpus) {
         byte[] source = CorpusImage.pixels(entry.path());
         double reference = 0;
+        double referenceRgb = 0;
         for (int i = 0; i < runs.size(); i++) {
           Run run = runs.get(i);
           String prefix = run.prefix(entry);
@@ -84,6 +85,7 @@ public final class Compare {
           }
           if (gate && i == 0) {
             reference = score;
+            referenceRgb = m.rgbPsnr();
           } else if (gate) {
             worst = Math.max(worst, reference - score);
           }
@@ -91,6 +93,11 @@ public final class Compare {
           sum[i] += score;
           System.out.printf(Locale.ROOT, "%s gate %s %.6f dB, RGB %.6f dB%n", prefix,
               entry.alpha() ? "RGBA" : "RGB", score, m.rgbPsnr());
+          if (gate && java) {
+            System.out.printf(Locale.ROOT, "%s gap on %s %.6f dB, gap on RGB %.6f dB%n",
+                entry.name(), entry.alpha() ? "RGBA" : "RGB", reference - score,
+                referenceRgb - m.rgbPsnr());
+          }
         }
       }
       if (out.checkError()) {
