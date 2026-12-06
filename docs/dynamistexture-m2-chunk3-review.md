@@ -3,6 +3,62 @@
 Status: Interim review, 2026-12-06, of draft PR #14: first stop at `058ed6b` (CR24), second at `a43f9d7`
 (CR25, below). The full chunk 3 review follows when Phase 4 merges.
 
+## Third stop and the resolution (CR26)
+
+**The stop.** With `KAISER` and `CLAMP`, the leaf crop's level 2 texel (22, 26) gives green 3 in 0.1.0
+and 1 in the candidate. Its alpha is 0.00456, above CR25's threshold. Codex's replay isolated the cause:
+the candidate's level-1 **alpha**. Q24 weights on the oracle's own level-1 pixels give 3; substituting
+only the candidate's level-1 alpha gives 1. PR #14 is a draft at `b937c3b`, and CI run 47704093575 failed
+only on MA4.
+
+**One cause behind all three stops.** The specification's 16-bit working values are about 256 times
+coarser than the 32-bit floats 0.1.0 kept between levels. At low alpha that coarseness becomes a large
+relative error, and dividing by alpha amplifies it:
+- **First stop:** the premultiplied product, rounded to 16 bits.
+- **Second stop:** the 2¹⁴ weights.
+- **Third stop:** alpha stored at 16 bits between levels. At alpha 0.0046, one 16-bit step is a 0.3%
+  error.
+
+Near black, the sRGB curve turns small linear errors into whole codes. Patching each symptom would only
+move the failure.
+
+### CR26. Work at 24 bits throughout, with one decisive rule for undefined colour
+
+**Fix** (the work order's MA1, MA3 and MA4 are rewritten to match):
+- **Working values:** 24 fractional bits in signed 32-bit containers, for every channel and every level.
+  That is 16 bytes per texel, the same memory as 0.1.0's float levels.
+- **Weights and accumulators:** weights sum to 2²⁴, and products, accumulators and divisions are 64-bit.
+- **Alpha weighting** is a single path: P = round(C × A / 2²⁴), filtered like any channel, then the
+  colour is round(P × 2²⁴ / A).
+- **Superseded:** this replaces CR24's and CR25's special cases. The specification becomes simpler: one
+  scale and one path.
+- **Width proof** (|v| ≤ 1.25 · 2²⁴ between passes, and the sum of absolute weights at most 1.25 · 2²⁴):
+  - each pass stays below 2⁵⁰;
+  - the division's numerator stays below 2⁴⁹;
+  - normals' squared lengths stay below 2⁵⁰;
+  - all fit signed 64 bits.
+- **MA4:** ±1 everywhere, except alpha-weighted colour that is genuinely undefined:
+  - **invisible:** alpha stores as 0 at 8 bits (CR25's threshold);
+  - **cancelled:** the cancellation factor κ is over 16.
+
+  Those texels are reported with no bound. Any other difference over 1 means a defect, and stops the
+  phase.
+
+**Why κ > 16.**
+- At alpha of at least 1/510, a 24-bit step is a relative alpha error of at most about 1.5 × 10⁻⁵. κ
+  multiplies it.
+- At κ ≤ 16, the colour moves by at most about 2.4 × 10⁻⁴ in linear light. Even near black, where the
+  sRGB curve is steepest, that is under one code. So a difference over 1 there cannot be rounding.
+- Above 16, `KAISER`'s negative lobes cancel more than 94% of the alpha. The ratio then depends on noise
+  in any implementation, including 0.1.0's.
+
+**Acceptance.**
+- MA4 passes under that rule on every crop, generated case and corpus image.
+- The report lists the exempt counts, largest differences, and κ for the three texels that stopped
+  Phase 4: (55, 4) Box, (50, 21) and (22, 26) Kaiser.
+- All three are pinned as regression tests.
+- MA5's checked-width mode covers the new 64-bit paths.
+
 ## Second stop (CR25)
 
 **Verdict:**

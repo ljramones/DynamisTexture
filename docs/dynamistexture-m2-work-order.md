@@ -281,39 +281,40 @@ SNORM.
 - **Floating point is allowed only in setup,** computed once on the CPU with `StrictMath`: filter
   weights, conversion tables and thresholds. Its results are integer tables, which a device receives as
   data.
-- **Widths:** state each intermediate's range and integer width, with the proof. Prefer 32 bits. Use 64
-  bits only where the proof requires it, and list each place; the DynamisGPU session must confirm 64-bit
+- **Widths:** state each intermediate's range and integer width, with the proof. Stored values are 32-bit.
+  Accumulators, products and divisions are 64-bit (CR26). The DynamisGPU session must confirm 64-bit
   integer support on its three lanes.
-- **Defaults** (deviate only for a measured reason, and say so):
-  - **Working values:** linear light as unsigned 16-bit fixed point (0–65535 for 0–1), alpha included.
-    Each level is stored as `RGBA16_UNORM`, `LINEAR`.
+- **Defaults** (CR26 replaced the original 16-bit design; deviate only for a measured reason, and say so):
+  - **Working values:** linear light as fixed point with 24 fractional bits (2²⁴ = 1.0), in signed 32-bit
+    containers, alpha included.
+    - Every level is stored this way: 16 bytes per texel, the same as M1's float levels.
+    - Add a working pixel format for it.
   - **Input conversion:**
-    - 8-bit sRGB through a 256-entry table, round(65535 · EOTF(c / 255)); 16-bit sRGB through a
+    - 8-bit sRGB through a 256-entry table, round(2²⁴ · EOTF(c / 255)); 16-bit sRGB through a
       65,536-entry table;
-    - linear 8-bit as v · 257, and linear 16-bit unchanged;
-    - `RGBA32_SFLOAT` input clamped and rounded to 16 bits.
+    - linear inputs scaled exactly and rounded, v · 2²⁴ / (2ⁿ − 1);
+    - `RGBA32_SFLOAT` clamped and rounded.
   - **Weights:** M1's `BOX` and `KAISER` weights, computed as today, then quantized for each output
-    texel to signed integers that sum to exactly 2¹⁴. Round each weight to nearest, then give the
+    texel to signed integers that sum to exactly 2²⁴. Round each weight to nearest, then give the
     remainder to the taps with the largest rounding remainders, with ties going to the lower index.
-  - **Filtering:** horizontal, then vertical. Accumulate Σ wᵢ·vᵢ and round with a bias of 2¹³ and an
-    arithmetic right shift by 14. Don't clamp between the passes; clamp to [0, 65535] after the vertical
-    pass, because `KAISER` rings.
+  - **Filtering:** horizontal, then vertical. Accumulate Σ wᵢ·vᵢ in 64 bits and round with a bias of 2²³
+    and an arithmetic right shift by 24. Don't clamp between the passes; clamp to [0, 2²⁴] after the
+    vertical pass, because `KAISER` rings.
   - **M1's semantics, in integers:**
-    - alpha weighting filters the premultiplied colour alongside alpha, then divides with rounding,
-      falling back to the unweighted colour where the filtered alpha is 0. **Amended by CR24:** the
-      premultiplied product C × A is kept exact (unsigned, below 2³²) and never rounded to 16 bits.
-      Filter it with signed 64-bit accumulators. Between the passes, round back to the product's scale
-      (bias 2¹³, shift 14). After the vertical pass, divide by the filtered alpha in 64 bits, with M1's
-      rule for a nonzero divisor, then clamp. These are the only 64-bit paths for alpha weighting.
-      Everything else stays 32-bit. **Amended by CR25:** P and its divisor use integer weights at a
-      finer scale than 2¹⁴: at least 2²², ideally 2²⁴, the largest the 64-bit width proof allows;
-    - coverage uses a 24-step bisection over an integer scale, with integer counting;
-    - normals use signed fixed point, an integer square root and rounded division, with (0, 0, 1) below
-      a stated length.
+    - **Alpha weighting:**
+      - Premultiply each source texel, P = round(C × A / 2²⁴), keeping 24 fractional bits.
+      - Filter P like any other channel.
+      - After the vertical pass, the colour is round(P × 2²⁴ / A) in 64 bits, with M1's rule for a
+        nonzero divisor, then clamped.
+      - Use the unweighted colour where the filtered alpha is 0.
+      - This one path replaces CR24's and CR25's special cases.
+    - **Coverage:** a 24-step bisection over an integer scale, with integer counting.
+    - **Normals:** signed fixed point, an integer square root and rounded division, with (0, 0, 1)
+      below a stated length.
   - **Quantization:**
-    - UNORM8 is floor((255 · v + 32767) / 65535);
-    - sRGB8 uses a 255-entry threshold table computed from M1's encoding formula: the code is the number
-      of thresholds at or below v;
+    - UNORM8 is floor((255 · v + 2²³) / 2²⁴);
+    - sRGB8 uses a 255-entry threshold table at 24 bits, computed from M1's encoding formula: the code is
+      the number of thresholds at or below v;
     - SNORM follows the SNORM rule, in integers.
 
 **MA2. The plan** (`org.dynamisengine.texture.mip`)
@@ -328,20 +329,26 @@ SNORM.
   reference contract.
 
 **MA3. Implementation.**
-- `MipGenerator` returns `RGBA16_UNORM` levels. Update `Quantize`, the cooker, `MipChain` and every
-  caller to match.
+- `MipGenerator` returns levels in the 24-bit working format. Update `Quantize`, the cooker, `MipChain`
+  and every caller to match.
 - Set `COOK_VERSION = 2`, and re-record the existing goldens.
 
 **MA4. Quality against M1.**
 - Keep 0.1.0's double-precision generator in test scope as an oracle, copied from `v0.1.0`.
 - Run it on the committed crops, generated edge cases (odd sizes, 1×N and N×1) and the corpus, for every
   filter, edge mode and usage.
-- Every quantized 8-bit value is within 1 of the oracle's.
-  - **Exception (CR25):** with alpha weighting, a texel whose oracle filtered alpha, taken before
-    coverage scaling, is below 1/510 stores alpha 0 at 8 bits. There, colour is a ratio of near-zero
-    sums, and no implementation defines it to within one code.
-  - For those texels, report how many there are and the largest colour difference, with no bound. Alpha
-    keeps the bound everywhere.
+- Every quantized 8-bit value is within 1 of the oracle's, with two exceptions for alpha-weighted colour
+  only. In both, the colour is a ratio that no finite precision pins down (CR25, CR26):
+  - **Invisible texels:** the oracle's filtered alpha, before coverage scaling, is below 1/510, so it
+    stores as 0 at 8 bits.
+  - **Cancellation:** κ = Σ |wᵢ wⱼ| αᵢⱼ / |Σ wᵢ wⱼ αᵢⱼ| exceeds 16. Compute it over the texel's 2D
+    footprint from the oracle's previous level, with M1's real-valued weights. Above 16, `KAISER`'s
+    negative lobes cancel more than 94% of the alpha.
+  - For exempt texels, report the count and the largest colour difference for each combination, with no
+    bound. Alpha keeps the bound everywhere.
+  - **Stop only for a difference over 1 outside both exceptions.** With 24-bit values and weights, that
+    would mean a defect, not rounding.
+  - Report κ for the three texels that stopped Phase 4 before.
 - Under coverage preservation, each level's coverage matches the oracle's to within one texel. Report
   the largest alpha difference.
 - Report, for each combination, the share of values that differ.
