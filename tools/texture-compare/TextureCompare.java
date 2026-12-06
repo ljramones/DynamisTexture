@@ -97,7 +97,9 @@ public final class TextureCompare {
             throw new IllegalStateException("worker-dependent bytes: " + stem);
           }
         } else {
-          Files.write(payload, encoded);
+          Path pending = Files.createTempFile(root, stem, ".blocks.tmp");
+          Files.write(pending, encoded);
+          Files.move(pending, payload, StandardCopyOption.ATOMIC_MOVE);
         }
         if (timed) {
           String prefix = stem + "-" + args[5];

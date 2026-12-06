@@ -77,7 +77,9 @@ public final class TextureReferences {
       }
       Files.move(root.resolve(temporary), finalDds, StandardCopyOption.REPLACE_EXISTING);
       if (timed) {
-        Files.writeString(dest.resolve(name + ".wall-seconds"), Double.toString(wall));
+        Path stamp = Files.createTempFile(dest, name, ".tmp");
+        Files.writeString(stamp, Double.toString(wall));
+        Files.move(stamp, dest.resolve(name + ".wall-seconds"), StandardCopyOption.ATOMIC_MOVE);
       }
     }
   }

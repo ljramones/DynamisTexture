@@ -25,7 +25,7 @@ public final class TextureReport {
     try (var out = new PrintWriter(Files.newBufferedWriter(Path.of(args[6])))) {
       out.println("image,format,encoder,setting,threads,metric,gate,psnr8,ssim,source_coverage,decoded_coverage,"
           + "opaque_changed,binary_blocks_changed,max_component_error,nvidia_rgb_psnr,amd_rgb_psnr,"
-          + "angle_mean,angle_p99,angle_max,four_colour,three_colour,three_colour_black,seconds,process_wall_s,encode_cpu_s,matched_one_overhead_s,all_texel_rgb_psnr");
+          + "angle_mean,angle_p99,angle_max,four_colour,three_colour,three_colour_black,seconds,process_wall_s,encode_cpu_s,matched_one_overhead_s,opaque_texel_rgb_psnr,all_texel_rgb_psnr");
       for (var entry : Corpus.verify(TextureInputs.MANIFEST, Path.of(args[1]))) {
         for (var input : TextureInputs.derive(entry)) {
           if (!input.stem().startsWith(format + "-")) {
@@ -52,7 +52,7 @@ public final class TextureReport {
           List<String> fields = new ArrayList<>(List.of(entry.name(), format, args[3], args[4], args[5]));
           long[] histogram = new long[3];
           boolean cutout = input.format() == BlockFormat.BC1 && input.alpha();
-          String allTexelRgb = "";
+          String allTexelRgb = "", opaqueTexelRgb = "";
           if (input.channels() < 4) {
             var quality = TextureMetrics.scalar(input, pixels);
             fields.addAll(List.of("exact_SSE_x1225", Long.toString(TextureMetrics.exact(input, blocks)),
@@ -64,7 +64,10 @@ public final class TextureReport {
             var m = Metrics.measure(input.pixels(), pixels, w, w);
             boolean rgba = input.format() == BlockFormat.BC2 || input.format() == BlockFormat.BC3;
             double rgb = cutout ? rgbPsnr(input.pixels(), pixels, true) : m.rgbPsnr();
-            if (cutout) allTexelRgb = number(m.rgbPsnr());
+            if (cutout) {
+              opaqueTexelRgb = number(rgb);
+              allTexelRgb = number(m.rgbPsnr());
+            }
             fields.addAll(List.of(rgba ? "RGBA" : cutout ? "RGB_opaque" : "RGB", number(rgba ? m.rgbaPsnr() : rgb),
                 number(rgb), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
                 Long.toString(m.opaqueChanged()), Long.toString(m.binaryBlocksChanged()), Integer.toString(m.maxError())));
@@ -109,6 +112,7 @@ public final class TextureReport {
           } else {
             fields.addAll(List.of("", "", "", ""));
           }
+          fields.add(opaqueTexelRgb);
           fields.add(allTexelRgb);
           out.println(String.join(",", fields));
         }
