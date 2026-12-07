@@ -24,7 +24,10 @@ public interface ImageMetadata {
   /** {@return embedded ICC description, or the PNG profile name when unavailable} */
   Optional<String> iccDescription();
 
-  /** {@return Radiance EXPOSURE, COLORCORR and PRIMARIES header lines in file order} */
+  /** Preserves the original Radiance colour and exposure declarations.
+   *
+   * @return EXPOSURE, COLORCORR and PRIMARIES header lines in file order
+   */
   default List<String> radianceDeclarations() {
     return List.of();
   }
