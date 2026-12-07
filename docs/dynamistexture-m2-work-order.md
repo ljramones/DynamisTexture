@@ -449,4 +449,4 @@ As M1's Phase 6, with these changes:
 | 3 | E3, E4, G1, G3 | [#13](https://github.com/ljramones/DynamisTexture/pull/13) | `18a3bfc` | G1 and G3 passed on all 12 gated inputs. [Quality and histograms](benchmarks/bc123-2026-12-06.md) |
 | 4 | MA1–MA6 | [#14](https://github.com/ljramones/DynamisTexture/pull/14) | `25a580b` | CR28 passed all 4,536 levels and 1,134 coverage checks. MA5 passed at 1, 2 and 8 workers. MA6 measured 12 images at 1 and 16 workers. [Quality, device checks and CPU timings](benchmarks/mip-cr28-2026-12-06.md) |
 | 5 | C1–C5, T3, G4, G5 | [#15](https://github.com/ljramones/DynamisTexture/pull/15) | `ec13c45` | Seven version 2 cook goldens. G1–G3 pass. [G4/G5 milestone report and per-image measurements](benchmarks/bc1-5-2026-12-06.md) |
-| 6 | Release 0.2.0 | | | |
+| 6 | Release 0.2.0 | [#18](https://github.com/ljramones/DynamisTexture/pull/18) | | Two clean Temurin 25.0.4+7 builds matched, SHA-256 `dc6c98df745ee841e0eef1e06d124298f272b77d9ff090692376513defee3630`. The installed module cooked and validated the leaf (BC7 sRGB) and normal (BC5 UNORM). [Release notes](releases/0.2.0.md) |
