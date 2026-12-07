@@ -210,6 +210,8 @@ The desktop AAA set (M1–M4, M9–M12 and M17) ends with release 1.0.0 (TD6).
 
 ## M2. Every LDR material slot
 
+**Done.** [0.2.0](https://github.com/ljramones/DynamisTexture/releases/tag/v0.2.0) released 2026-12-07 from `ef2bb9a`; [chunk 4 review](dynamistexture-m2-chunk4-review.md).
+
 **BC-1. BC1.**
 - Both four-colour mode and three-colour mode with 1-bit alpha.
 - Endpoints are refined by least squares, and the effort levels match BC7's.
