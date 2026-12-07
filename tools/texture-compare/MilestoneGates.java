@@ -41,13 +41,20 @@ public final class MilestoneGates {
       var best = curves.get(format + ",java,BEST");
       boolean scalar = format.startsWith("BC4") || format.startsWith("BC5");
       String nativeLevel = scalar && !format.endsWith("_S") ? scalarLevel(curves, format) : "L18";
+      int expected = switch (format) {
+        case "BC1", "BC4", "BC4_S" -> 10;
+        case "BC5", "BC5_S" -> 6;
+        default -> 4;
+      };
+      if (best == null || best.size() != expected) throw new IllegalStateException("missing BEST rows for " + format);
       var gaps = new ArrayList<Double>();
       var ratios = new ArrayList<Double>();
       for (Row java : best) {
         String image = java.get("image");
         Row amd = data.get(new Key(format, image, "amd", format.equals("BC1") ? "s0r2" : "s0"));
         Row nativeRow = data.get(new Key(format, image, "rgbcx", nativeLevel));
-        if (nativeRow == null) continue;
+        if (format.equals("BC2") || format.endsWith("_S")) continue;
+        if (nativeRow == null || amd == null) throw new IllegalStateException("missing reference for " + java.key());
         double ratio = java.number("one_seconds") / nativeRow.number("one_seconds");
         if (!Double.isFinite(ratio) || ratio <= 0) throw new IllegalStateException("invalid time: " + java.key());
         ratios.add(ratio);
@@ -57,15 +64,19 @@ public final class MilestoneGates {
         } else if (java.get("metric").equals("RGB_opaque")) {
           if (!format.equals("BC1")) throw new IllegalStateException("unexpected masked gate " + java.key());
         } else {
-          gaps.add(Math.max(amd.number("gate"), nativeRow.number("gate")) - java.number("gate"));
+          double reference = Math.max(amd.number("gate"), nativeRow.number("gate"));
+          double ours = java.number("gate");
+          double gap = reference == ours ? 0 : reference - ours;
+          if (Double.isNaN(gap)) throw new IllegalStateException("invalid quality score for " + java.key());
+          gaps.add(gap);
         }
       }
       if (!ratios.isEmpty()) System.out.println("G4-summary," + format + "," + nativeLevel + "," + median(ratios)
           + "," + ratios.stream().mapToDouble(d -> d).max().orElseThrow()
           + "," + ratios.stream().filter(v -> v > 10).count() + "/" + ratios.size());
-      if (!gaps.isEmpty()) {
-        int expected = format.equals("BC1") ? 8 : 4;
-        if (gaps.size() != expected) throw new IllegalStateException("missing gate inputs for " + format);
+      if (format.equals("BC1") || format.equals("BC3")) {
+        int gatedImages = format.equals("BC1") ? 8 : 4;
+        if (gaps.size() != gatedImages) throw new IllegalStateException("missing gate inputs for " + format);
         double mean = gaps.stream().mapToDouble(d -> d).average().orElseThrow();
         double max = gaps.stream().mapToDouble(d -> d).max().orElseThrow();
         System.out.println("colour-gate," + format + "," + median(gaps) + "," + mean + "," + max);

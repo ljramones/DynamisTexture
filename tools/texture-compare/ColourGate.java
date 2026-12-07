@@ -18,7 +18,7 @@ public final class ColourGate {
       if (!ours.keySet().equals(amd.keySet()) || (!format.equals("BC2") && !ours.keySet().equals(rgbcx.keySet()))) {
         throw new IllegalArgumentException("source list differs between encoders for " + format);
       }
-      int n = 0;
+      var gaps = new ArrayList<Double>();
       double sum = 0, worst = Double.NEGATIVE_INFINITY;
       for (var e : ours.entrySet()) {
         String image = e.getKey();
@@ -33,19 +33,22 @@ public final class ColourGate {
         boolean gated = !format.equals("BC2") && !(format.equals("BC1") && (image.equals("fern") || image.equals("grass")));
         double gap = java == reference ? 0 : reference - java;
         if (gated) {
-          n++;
+          gaps.add(gap);
           sum += gap;
           worst = Math.max(worst, gap);
         }
         output.add(String.join(",", format, image, e.getValue()[5], Boolean.toString(gated),
             Double.toString(java), nativeScore, amd.get(image)[6], Double.toString(gap)));
       }
+      int n = gaps.size();
       if (n > 0) {
         if (n != (format.equals("BC1") ? 8 : 4)) {
           throw new IllegalArgumentException("incomplete gate " + format);
         }
         double mean = sum / n;
-        System.out.println(format + " mean gap " + mean + " dB, maximum " + worst + " dB");
+        gaps.sort(Double::compare);
+        double median = (gaps.get((n - 1) / 2) + gaps.get(n / 2)) / 2;
+        System.out.println(format + " median gap " + median + " dB, mean " + mean + " dB, maximum " + worst + " dB");
         int status = mean > .3 || worst > .6 ? 2 : mean > .1 || worst > .3 ? 1 : 0;
         verdict = Math.max(verdict, status);
       }
