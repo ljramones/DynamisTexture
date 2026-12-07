@@ -13,6 +13,7 @@
 - [Integer mip arithmetic and GPU-2 tables](mip-arithmetic.md) and [cook-version digests](cook-versions.md)
 - [DynamisGPU texture connector work order (GPU-1 and GPU-2)](dynamisgpu-texture-work-order.md)
 - [DynamisGPU texture connector chunk 1 review (GT0–GT3)](dynamisgpu-texture-chunk1-review.md)
+- [DynamisGPU texture connector chunk 2 review (GT4–GT11)](dynamisgpu-texture-chunk2-review.md)
 - [DynamisGPU brief for the texture connector and mip generation](dynamistexture-gpu-1-2-brief.md)
 - [M1 work order, decisions and phase status](dynamistexture-m1-work-order.md)
 - [M1 chunk 1 review and Phase 1b acceptance checks](dynamistexture-m1-chunk1-review.md)
