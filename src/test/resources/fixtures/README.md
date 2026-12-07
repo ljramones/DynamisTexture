@@ -1,5 +1,7 @@
 # Texture conformance fixtures
 
+**Radiance HDR.** `hdr/kloofendal.hdr` is the 128×128 crop at (800, 240) of the 2K Kloofendal 48d Partly Cloudy panorama. The test-only Java `RgbeWriter` writes normalized RGBE codes in literal new-RLE packets. `RadianceTest` also builds orientation and packet edge cases from explicit COLR words. [CC0 source](https://polyhaven.com/a/kloofendal_48d_partly_cloudy) · [Source digest](../../../../tools/corpus/corpus.tsv)
+
 **PngSuite** is Willem van Schaik’s 2017-07-19 distribution, including its logo, original README and permission notice. The archive SHA-256 is `f9b919cbc2dbca6284941c50adbe23294e3d6fb1d005a06ef5686835c7d2de60`. [Upstream archive](http://www.schaik.com/pngsuite/PngSuite-2017jul19.zip)
 
 **ICC** uses the CC0 sRGB-v4 profile from Compact ICC Profiles. The distribution includes its CC0 dedication in `icc/LICENSE`. [Upstream profile](https://github.com/saucecontrol/Compact-ICC-Profiles/blob/ca0a34b4047e3ebdefc0196759a4d88b85b104b4/profiles/sRGB-v4.icc)
@@ -124,6 +126,7 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 | `bc/rgbcx/cutout-BC1.dds` | Potted Plant 02, CC0 | `8a6f544bc65ab364f98e7419ee5b5ca3cd44beab7bbb5eb2b8b56057b73f1b1d` |
 | `bc/rgbcx/cutout-BC1.png` | Potted Plant 02, CC0 | `82730463ab341c7f06dc467fce9f8cbc590f01a0d569b1463dcc1d5c10ed5d79` |
 | `bc/rgbcx/cutout-BC1_alpha.png` | Potted Plant 02, CC0 | `6d7696dac675a97e0ffc58e934425e0853fd7dc543bb3ef9a429881dcafc439b` |
+| `hdr/kloofendal.hdr` | Kloofendal 48d Partly Cloudy, CC0 | `96974981ac756e8ec2c04c9a0b764e1009f76400019ade77cceaf27656adabab` |
 | `bc/rgbcx/cutout-BC3.dds` | Potted Plant 02, CC0 | `6658b1f3ae2b857be442a092b0df2ae28da6318288dde2125db67b2fbc87f138` |
 | `bc/rgbcx/cutout-BC3.png` | Potted Plant 02, CC0 | `823afec4e75095a8d3a083d21bdde1c37823ba69a78a57edcfa6e51c8f7bc16e` |
 | `bc/rgbcx/cutout-BC3_alpha.png` | Potted Plant 02, CC0 | `1eca862f5eba40cd6a5004ab6e298c45a01299a55b88ccfe3ebfa749c59bf642` |

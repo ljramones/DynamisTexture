@@ -21,6 +21,7 @@ import org.dynamisengine.texture.decode.ImageDecoders;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.DecodeLimits;
 import org.dynamisengine.texture.image.Image;
+import org.dynamisengine.texture.image.Images;
 import org.dynamisengine.texture.ktx2.Ktx2Texture;
 import org.dynamisengine.texture.ktx2.Ktx2Writer;
 import org.dynamisengine.texture.ktx2.VkFormat;
@@ -44,6 +45,7 @@ public final class TextureCooker {
    */
   public static Ktx2Texture cook(DecodedImage decoded, CookSettings settings) {
     Image source = decoded.image();
+    Images.requireFinite(source);
     Image image = settings.dataChannels() ? source.withColorSpace(ColorSpace.LINEAR) : source;
     var threshold = settings.usage() == CookSettings.Usage.COLOR_CUTOUT
         ? OptionalDouble.of(settings.alphaThreshold()) : OptionalDouble.empty();
@@ -95,6 +97,10 @@ public final class TextureCooker {
           case RGBA16_UNORM -> {
             int v = source.pixels().get(shortLayout, at);
             yield v == 0 || v == -1;
+          }
+          case RGBA16_SFLOAT -> {
+            int bits = source.pixels().get(shortLayout, at) & 65535;
+            yield (bits & 0x7fff) == 0 || bits == 0x3c00;
           }
           case RGBA32_SFLOAT -> {
             int bits = source.pixels().get(intLayout, at);

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.HexFormat;
 import org.dynamisengine.texture.image.TextureFormatException;
+import org.dynamisengine.texture.internal.hdr.RadianceDecoder;
 import org.dynamisengine.texture.internal.png.PngDecoder;
 
 /** Selects a decoder by its file signature. Caller-owned buffers and streams stay usable. */
@@ -56,6 +57,9 @@ public final class ImageDecoders {
     if (bytes.byteSize() >= 8 && bytes.get(ValueLayout.JAVA_LONG_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN),
         0) == 0x89504e470d0a1a0aL) {
       return new PngDecoder(bytes, sourceName, options).decode();
+    }
+    if (RadianceDecoder.matches(bytes)) {
+      return new RadianceDecoder(bytes, sourceName, options).decode();
     }
     byte[] prefix = bytes.asSlice(0, Math.min(8, bytes.byteSize())).toArray(ValueLayout.JAVA_BYTE);
     throw new TextureFormatException(TextureFormatException.Reason.UNSUPPORTED, sourceName, 0,

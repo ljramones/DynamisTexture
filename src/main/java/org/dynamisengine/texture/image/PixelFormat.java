@@ -23,7 +23,9 @@ public enum PixelFormat {
   /** Binary32 red, green, blue and straight alpha. */
   RGBA32_SFLOAT(4, 4),
   /** Four signed little-endian int32 components with 24 fractional bits (one is 16777216). */
-  RGBA32_Q24(4, 4);
+  RGBA32_Q24(4, 4),
+  /** Binary16 red, green, blue and straight alpha. */
+  RGBA16_SFLOAT(4, 2);
 
   private final int channels;
   private final int bytes;
@@ -63,6 +65,6 @@ public enum PixelFormat {
 
   /** {@return whether the components use IEEE floating point} */
   public boolean isFloat() {
-    return this == RGBA32_SFLOAT;
+    return this == RGBA32_SFLOAT || this == RGBA16_SFLOAT;
   }
 }

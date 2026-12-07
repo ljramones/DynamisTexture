@@ -28,7 +28,7 @@ the texture. Set `DYNAMIS_TEXTURE_REQUIRE_KTX=true` to require KTX-Software 4.4.
 
 Build and run the checks with JDK 25 and `mvn -B clean verify` after installing the pinned
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
-[M2 work order](docs/dynamistexture-m2-work-order.md) for current acceptance criteria and phase status.
+[M3 work order](docs/dynamistexture-m3-work-order.md) for current acceptance criteria. The 0.3.0 development branch also reads Radiance RGBE through `ImageDecoders.decode`, returning linear `RGBA32_SFLOAT` pixels with alpha one. Exposure, colour correction and primaries are retained in `ImageMetadata.radianceDeclarations()`.
 
 ## Cooking a PNG
 

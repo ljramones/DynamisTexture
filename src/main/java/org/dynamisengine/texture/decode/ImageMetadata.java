@@ -1,5 +1,6 @@
 package org.dynamisengine.texture.decode;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import org.dynamisengine.texture.image.ColorSpace;
@@ -23,6 +24,11 @@ public interface ImageMetadata {
   /** {@return embedded ICC description, or the PNG profile name when unavailable} */
   Optional<String> iccDescription();
 
+  /** {@return Radiance EXPOSURE, COLORCORR and PRIMARIES header lines in file order} */
+  default List<String> radianceDeclarations() {
+    return List.of();
+  }
+
   /** Origin of a colour-space interpretation. */
   enum Source {
     /** Coding-independent code points. */
@@ -36,6 +42,8 @@ public interface ImageMetadata {
     /** Default for an untagged image. */
     UNTAGGED,
     /** Caller-supplied transfer function. */
-    OVERRIDE
+    OVERRIDE,
+    /** Radiance RGBE linear light. */
+    RADIANCE
   }
 }
