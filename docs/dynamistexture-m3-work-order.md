@@ -24,6 +24,11 @@ Rules 1–11 of the M1 work order and rules 5 and 12–14 of the M2 work order a
 - **Rule 16 (no stops on quality targets):**
   - If G7 isn't met after B3's full search, land the best variant, report the numbers and continue to the draft. The reviewer decides.
   - The only stops are the chunk ends, and the conditions in rule 5 and rule 15.
+- **Rule 17 (the shared machine), added 2026-12-07:**
+  - Take the benchmark lock for every timing run and every heavy job, meaning more than about 4 cores for more than about a minute. Heavy jobs include Docker reference encodes and comparisons, corpus-wide encodes and sweeps. Normal builds and unit tests don't need it.
+  - Run each heavy step in the foreground through `DynamisGPU/scripts/with-benchmark-lock.py -- <command>`. For Docker, use `docker run --rm` in the foreground (never `-d`), or one `docker exec` per step into an existing container. Don't hold the lock across idle time, and don't start background work that outlives the step.
+  - Before timing, run `uptime`. If the load average is above about 4, wait.
+  - After 30 minutes of waiting, report `lsof /tmp/dynamis-gpu-benchmark.lock` to the owner. Never delete or replace the lock file.
 
 ## Chunks and stops
 

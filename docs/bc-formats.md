@@ -28,6 +28,37 @@ Entries 0 and 1 select the endpoints. Compare the original bytes as unsigned int
 
 For interpolated index `k` and denominator `d`, the exact numerator is `(d + 1 - k)*e0 + (k - 1)*e1`. Java rounds the fraction to the nearest stored byte, with ties away from zero. The Direct3D filtering requirement, “Filtering must occur with at least UNORM16 precision”, applies to hardware sampling. This API returns eight-bit images. rgbcx truncates its unsigned scalar output, which can differ by one code. [Direct3D §19.5.9–12](https://microsoft.github.io/DirectX-Specs/d3d/archive/D3D11_3_FunctionalSpec.htm#BC4U) · [Reference measurements](../tools/texture-compare/README.md#decoder-conformance)
 
+## BC6H unsigned and signed RGB
+
+Each block stores three binary16 channels in one or two subsets. The two-subset layout uses the first 32 BPTC partition masks. Each subset's anchor omits its most significant index bit. For transformed endpoints, sign-extend each delta, add the first endpoint, wrap to its precision, then interpret the result in the format's signedness. Khronos specifies that “the values from _E_₀ are used as a base to offset all other endpoints, wrapped at the number of endpoint bits.” [Khronos BPTC float tables](https://registry.khronos.org/DataFormat/specs/1.4/dataformat.1.4.html#BPTC)
+
+Expand endpoints before interpolation. The Direct3D palette numerator is `a * (64 - w) + b * w + 32`, shifted right six. Final scaling truncates the magnitude by 31/64 (unsigned) or 31/32 (signed). Direct3D takes the sign *after* scaling, so an interpolant of −1 yields positive zero. Khronos's signed pseudocode takes the sign before scaling and can produce negative zero. Tag 15 can encode negative infinity. Reserved tags 19, 23, 27 and 31 produce black with half-float alpha `0x3c00`. Direct3D specifies “the alpha channel should always return 1.0 regardless of the mode.” [Direct3D 11.3 §19.5.13](https://microsoft.github.io/DirectX-Specs/d3d/archive/D3D11_3_FunctionalSpec.htm#BC6HFinishUnquantize)
+
+Compressonator 4.6.0 truncates its weighted sum toward zero during interpolation. In mode 5 (wire tag 10), its assignment to `by` ends before the expression for bit 4. The resulting blue endpoint omits block bit 40. The Java decoder retains that bit. The comparison tool replays both AMD operations and checks every RGB and alpha code against the external CLI output. [AMD decoder source](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/cmp_compressonatorlib/bc6h/bc6h_decode.cpp#L448)
+
+| Wire tag | Seeded blocks per sign | UF blocks differing | SF blocks differing |
+|---:|---:|---:|---:|
+| 0 | 25015 | 411 | 879 |
+| 1 | 25018 | 1472 | 3968 |
+| 2 | 3129 | 2796 | 2329 |
+| 3 | 3118 | 47 | 82 |
+| 6 | 3079 | 2763 | 2315 |
+| 7 | 3176 | 2610 | 1963 |
+| 10 | 3055 | 2906 | 2700 |
+| 11 | 3168 | 3092 | 2983 |
+| 14 | 3108 | 49 | 103 |
+| 15 | 3115 | 3101 | 3112 |
+| 18 | 3203 | 92 | 188 |
+| 19 | 3130 | 0 | 0 |
+| 22 | 3109 | 89 | 192 |
+| 23 | 3081 | 0 | 0 |
+| 26 | 3149 | 102 | 189 |
+| 27 | 3089 | 0 | 0 |
+| 30 | 3170 | 382 | 1110 |
+| 31 | 3088 | 0 | 0 |
+
+The 100,000 blocks use `java.util.Random(0x4449524543543344L)`. Both signs had zero unexplained sample differences. [Reproduction](../tools/texture-compare/README.md#bc6h-conformance)
+
 ## KTX2 descriptors
 
 | Model | ID | Sample channel IDs at bit offsets 0 and 64 |

@@ -49,8 +49,13 @@ library's scope and the decisions made before this repository had code.
 | Layer | 2. Depend only on Layer 1 and Layer 2 libraries, and only when needed. |
 
 - **CI runs on GitHub-hosted Linux.** The self-hosted Mac runners belong to DynamisGPU and NNJava.
-- **Timing runs on the shared M4 Max must take the machine-wide benchmark lock**
-  (`/tmp/dynamis-gpu-benchmark.lock`; see DynamisGPU `scripts/benchmark_lock.py`).
+- **The shared M4 Max has a machine-wide benchmark lock** (`/tmp/dynamis-gpu-benchmark.lock`).
+  - Timing runs and heavy jobs take it: more than about 4 cores for more than about a minute, including
+    Docker reference encodes and corpus-wide sweeps. Normal builds and unit tests don't.
+  - Run each heavy step in the foreground through DynamisGPU `scripts/with-benchmark-lock.py -- <command>`
+    (Docker: `run --rm` without `-d`, or `exec` per step).
+  - Check `uptime` before timing and wait if the load is above about 4. After 30 minutes of waiting,
+    report `lsof` on the lock to the owner. Never delete the lock file.
 
 ## Coordination with the restructure
 

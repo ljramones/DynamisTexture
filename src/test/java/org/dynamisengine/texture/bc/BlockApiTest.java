@@ -31,6 +31,8 @@ class BlockApiTest {
                 case RG8_SNORM -> 142;
                 default -> 0;
               };
+              case BC6H_UFLOAT -> layout == PixelFormat.RGBA16_SFLOAT && srgb == 0 ? 143 : 0;
+              case BC6H_SFLOAT -> layout == PixelFormat.RGBA16_SFLOAT && srgb == 0 ? 144 : 0;
               case BC7 -> layout == PixelFormat.RGBA8_UNORM ? 145 + srgb : 0;
             };
             if (vk != 0) {

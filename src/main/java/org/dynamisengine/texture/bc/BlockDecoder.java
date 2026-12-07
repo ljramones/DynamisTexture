@@ -15,6 +15,7 @@ public final class BlockDecoder {
   private final boolean punchThrough;
   private final PixelFormat output;
   private final byte[] tile;
+  private final Bc6Unpack bc6;
   private final Bc7Unpack bc7;
   private final LegacyBlockDecoder legacy;
 
@@ -27,11 +28,14 @@ public final class BlockDecoder {
       case BC4_SNORM_BLOCK -> PixelFormat.R8_SNORM;
       case BC5_UNORM_BLOCK -> PixelFormat.RG8_UNORM;
       case BC5_SNORM_BLOCK -> PixelFormat.RG8_SNORM;
+      case BC6H_UFLOAT_BLOCK, BC6H_SFLOAT_BLOCK -> PixelFormat.RGBA16_SFLOAT;
       default -> PixelFormat.RGBA8_UNORM;
     };
     tile = new byte[16 * output.bytesPerPixel()];
     bc7 = family == BlockFormat.BC7 ? new Bc7Unpack() : null;
-    legacy = bc7 == null ? new LegacyBlockDecoder() : null;
+    bc6 = output == PixelFormat.RGBA16_SFLOAT
+        ? new Bc6Unpack(family == BlockFormat.BC6H_SFLOAT) : null;
+    legacy = bc7 == null && bc6 == null ? new LegacyBlockDecoder() : null;
   }
 
   /** Decodes one complete 4×4 block in row-major component order.
@@ -77,8 +81,8 @@ public final class BlockDecoder {
     if (blocks.byteSize() != count * format.blockBytes()) {
       throw failure(format, TextureFormatException.Reason.MALFORMED, "incorrect level length");
     }
-    int components = decoder.output.channels();
-    long stride = (long) width * components;
+    int pixelBytes = decoder.output.bytesPerPixel();
+    long stride = (long) width * pixelBytes;
     var out = Arena.ofAuto().allocate(stride * height, 1);
     var tile = MemorySegment.ofArray(decoder.tile);
     long offset = 0;
@@ -87,9 +91,9 @@ public final class BlockDecoder {
         decoder.unpack(blocks, offset);
         offset += format.blockBytes();
         for (int row = 0; row < Math.min(4, height - y); row++) {
-          long dst = stride * (y + row) + (long) x * components;
-          MemorySegment.copy(tile, (long) row * 4 * components, out, dst,
-              (long) Math.min(4, width - x) * components);
+          long dst = stride * (y + row) + (long) x * pixelBytes;
+          MemorySegment.copy(tile, (long) row * 4 * pixelBytes, out, dst,
+              (long) Math.min(4, width - x) * pixelBytes);
         }
       }
     }
@@ -98,7 +102,9 @@ public final class BlockDecoder {
   }
 
   private void unpack(MemorySegment input, long offset) {
-    if (bc7 != null) {
+    if (bc6 != null) {
+      bc6.unpack(input, offset, tile);
+    } else if (bc7 != null) {
       bc7.unpack(input, offset, tile);
     } else {
       legacy.unpack(family, punchThrough, output.isSigned(), input, offset, tile);

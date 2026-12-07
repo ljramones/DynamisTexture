@@ -41,6 +41,7 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 | `cook/roughness.png` | Rusty Painted Metal, CC0 | `88e01481ddba77837039299e99c8a8315572bc7e29276cebd4842dc2cda0dc46` |
 | `colour-regression.tsv` | Generated measurements of CC0 crops, Apache-2.0 | `84e07d7068ba8dd55134901c4598dfc85cce7cab098711b3ca977f151acb6855` |
 | `scalar-regression.tsv` | Generated measurements of CC0 crops, Apache-2.0 | `5d5b26e5c8781979797dbe67c68fafd67191e42e80e6f4da693a05cac6d7dccc` |
+| `bc/bc6h-reference.tsv` | Seeded blocks, generated here and decoded with Compressonator 4.6.0 | `4b3d3176f20996cb2fd40e4ab1b53c50258f74ebba950034227f063c354a4fa1` |
 | `bc/amd/albedo-BC1-alpha-decoded.dds` | Potted Plant 02, CC0 | `aa38b690326684a93ba302ae7fdacf7f6b61144b54dbcdac94e4797d62e891cb` |
 | `bc/amd/albedo-BC1-alpha.dds` | Potted Plant 02, CC0 | `c0eca643362ecc7efcacc3f4b604f7c5ac171cab9d59399a7eff7b4cf5ddf92a` |
 | `bc/amd/albedo-BC1-decoded.dds` | Potted Plant 02, CC0 | `7fa6553ddd919373e8b476061b29fa3c71c8b3f420aeef533311c8abf8cff36c` |
@@ -363,3 +364,5 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 | `pngsuite/z03n2c08.png` | PngSuite permission notice | `939abfc6e0a3e349bb5bcd8c4e427a6cdb2c7e0c23a773aefa1c4fc9f07e4cb4` |
 | `pngsuite/z06n2c08.png` | PngSuite permission notice | `21652fe42f472acd83dcb207806add5737db0020b21d6b38b0a00be3e9e37990` |
 | `pngsuite/z09n2c08.png` | PngSuite permission notice | `98d90a7e61aa1a9ac9d99af44dd25c70cd5a7b4a11a85da60f82923e18a78f9f` |
+
+BC6H mode witnesses are assembled directly in `Bc6Test`. The seeded binary16 digests cover 100,000 blocks per sign. `bc/bc6h-reference.tsv` records one encoded block and its unmodified Compressonator RGBA16F bytes for every wire tag and sign. `Bc6Witnesses.java` selects the first exactly agreeing block per tag from the external random run. The full 2K corpus stays outside Git. [Reference and conformance checks](../../../../tools/texture-compare/README.md#bc6h-conformance)

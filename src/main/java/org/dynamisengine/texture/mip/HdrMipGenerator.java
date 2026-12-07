@@ -37,7 +37,7 @@ public final class HdrMipGenerator {
     }
     Image source = image.format().isFloat() ? image.withColorSpace(ColorSpace.LINEAR) : image;
     Image base = Images.toWorking(source, allocator);
-    checkRange(base, MAX_INPUT);
+    checkRange(base, MAX_INPUT, 0);
     var plan = MipGenerator.plan(base.width(), base.height(), base.format(), ColorSpace.LINEAR,
         settings);
     int workers = Math.min(settings.parallelism(), Runtime.getRuntime().availableProcessors());
@@ -68,7 +68,7 @@ public final class HdrMipGenerator {
         }
         var level = new Image(dst.width(), dst.height(), base.format(), ColorSpace.LINEAR,
             stride, output);
-        checkRange(level, Float.MAX_VALUE);
+        checkRange(level, Float.MAX_VALUE, i);
         levels.add(level);
         previous = raw;
       }
@@ -76,7 +76,7 @@ public final class HdrMipGenerator {
     return new MipChain(levels, allocator);
   }
 
-  private static void checkRange(Image level, double limit) {
+  private static void checkRange(Image level, double limit, int index) {
     for (int y = 0; y < level.height(); y++) {
       for (int x = 0; x < level.width(); x++) {
         long at = y * level.rowStride() + x * 16L;
@@ -84,7 +84,7 @@ public final class HdrMipGenerator {
           float v = level.pixels().get(FLOAT, at + 4L * c);
           if (!(Math.abs(v) <= limit)) {
             throw new IllegalArgumentException("HDR sample outside finite range at x=" + x
-                + ", y=" + y + ", channel=" + "RGBA".charAt(c));
+                + ", y=" + y + ", channel=" + "RGBA".charAt(c) + ", level=" + index);
           }
         }
       }

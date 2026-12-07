@@ -8,10 +8,10 @@ Run from the repository root with JDK 25 after `mvn -B compile`. The twelve prep
 
 ```sh
 java -cp target/classes tools/texture-compare/TextureInputs.java "$CORPUS" "$WORK/inputs"
-java -cp target/classes tools/texture-compare/TextureCompare.java BC4 encode "$CORPUS" "$WORK" BEST all
-java -cp target/classes tools/texture-compare/TextureCompare.java BC4 determinism "$CORPUS" "$WORK" BEST all
-java -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 rgbcx hr40 quality "$BC7ENC"
-java -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 amd s0 quality docker exec texture-m2-reference /opt/amd/compressonatorcli-bin
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -cp target/classes tools/texture-compare/TextureCompare.java BC4 encode "$CORPUS" "$WORK" BEST all
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -cp target/classes tools/texture-compare/TextureCompare.java BC4 determinism "$CORPUS" "$WORK" BEST all
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -Ddynamis.texture.image=rock -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 rgbcx hr40 quality "$BC7ENC"
+python3 ../DynamisGPU/scripts/with-benchmark-lock.py -- java -Ddynamis.texture.image=rock -cp target/classes tools/texture-compare/TextureReferences.java "$WORK" BC4 amd s0 quality docker exec texture-m2-reference /opt/amd/compressonatorcli-bin
 java -cp target/classes tools/texture-compare/TextureReport.java BC4 "$CORPUS" "$WORK" java BEST quality "$WORK/bc4.csv"
 java -cp target/classes tools/texture-compare/ScalarGate.java "$CORPUS" "$WORK" "$M1_RESULTS"
 java -cp target/classes tools/texture-compare/ColourModels.java "$BC7ENC" "$WORK/model-check"
@@ -19,7 +19,7 @@ java -cp target/classes tools/texture-compare/ColourModels.java "$BC7ENC" "$WORK
 
 The format argument accepts BC1–BC5, BC4_S and BC5_S. Java qualities are FAST, BALANCED and BEST. Native colour settings are L0–L18. Scalar settings are hl, hr5, hr10, hr20 and hr40. The pinned parser clamps hr40 to 32. AMD speed levels s0/s1/s2 select normal (highest quality), fast and superfast. Supply the BC1 refinement count too, for example s0r2. For Docker mount `WORK` at `/work` and point the command at the pinned binary inside the container. [Fallback installation](#reproduce)
 
-Use `bc7 compare`, `bc7 java`, `bc7 native` and `bc7 build` with the arguments of the corresponding M1 drivers. The determinism mode compares digests at 1, 2, 8 and all available processors. For times, prefix each Java command with the shared DynamisGPU lock wrapper. Choose `time` in the Java driver or replace `quality` with `one` or `all` in the native driver. Run native one before all for the matched per-image overhead. Java takes the middle of seven wall times after three warmups. Both drivers sample load before each measured step and abort after the configurable idle deadline. The report prints the median across images. BC2 and signed formats have Java-only timings. [Idle policy](bc7.md#options-verified-with-the-pinned-executable)
+Use `bc7 compare`, `bc7 java`, `bc7 native` and `bc7 build` with the arguments of the corresponding M1 drivers. The determinism mode compares digests at 1, 2, 8 and all available processors. For timing and heavy corpus work, take the machine-wide lock for each foreground step. Check `uptime` before timing and retry outside the lock if load exceeds four. Report `lsof /tmp/dynamis-gpu-benchmark.lock` to the owner after 30 minutes of waiting. Choose `time` in the Java driver or replace `quality` with `one` or `all` in the native driver. Run native one before all for the matched per-image overhead. Java takes the middle of seven wall times after three warmups. Both drivers sample load before each measured step and abort after the configurable idle deadline. The report prints the median across images. BC2 and signed formats have Java-only timings. [Idle policy](bc7.md#options-verified-with-the-pinned-executable)
 
 The CSV reports exact SSE scaled by 35² for scalar planes, decoded-code PSNR and SSIM, coverage and alpha changes where applicable, and reconstructed normal angular errors. BC1/BC3 also report RGB PSNR under the NVIDIA and AMD colour models. The model check compares all stored channels against the pinned tool's unpacked PNGs for each model. [G2 results and normal angles](../../docs/benchmarks/bc45-g2-2026-12-06.md)
 
@@ -53,19 +53,7 @@ The CLI reports `version 4.6.0`. Its no-argument help lists `-fd BC1|BC2|BC3|BC4
 
 ## Reproduce
 
-From the repository root, set `WORK` to a fresh absolute directory and `BC7ENC` to the pinned native executable. Unpack the verified AMD tarball in `WORK`. For the Docker fallback, use the following commands. Ubuntu's `libopenexr25` and its IlmBase dependency supply the two shared libraries missing from the base image. The image digest below was used for the measurements.
-
-```sh
-docker run --platform linux/amd64 --name texture-m2-reference -d \
-  -v "$WORK:/work" -w /work \
-  -e LD_LIBRARY_PATH=/work/compressonatorcli_linux_x86_64_4.6.0/pkglibs \
-  ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb sleep infinity
-docker exec texture-m2-reference apt-get update
-docker exec texture-m2-reference apt-get install -y --no-install-recommends libopenexr25
-java tools/texture-compare/ReferenceFixtures.java "$WORK" "$BC7ENC" \
-  docker exec texture-m2-reference /work/compressonatorcli_linux_x86_64_4.6.0/compressonatorcli-bin
-docker rm -f texture-m2-reference
-```
+Use the pinned Linux executable and its libraries with an existing reference container, or start a new foreground `docker run --rm` for a single operation. The base image used here was `ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb`, with `libopenexr25` and IlmBase installed. Prefix each heavy reference invocation with the shared lock wrapper. For historical BC1–BC5 fixtures, the command passed to `ReferenceFixtures` can include the wrapper before `docker exec`.
 
 The Java launcher prints the exact commands, copies the three committed input crops and generates a 256-block solid-colour grid. Its `amd/` and `rgbcx/` outputs correspond to `src/test/resources/fixtures/bc/`. With a supported native AMD binary, give its absolute path as the third argument. Normal CI reads the committed reference outputs. [Fixture hashes and licences](../../src/test/resources/fixtures/README.md)
 
@@ -107,3 +95,25 @@ Save the six unmodified 2K Radiance downloads under their manifest filenames. Ru
 | Sunset | Venice Sunset | 2670.51520 | 0.290429688 | 0.0125734497 |
 
 `java -cp target/classes tools/texture-compare/FloatDds.java INPUT.hdr input.dds` writes DX10 R16G16B16A16_FLOAT (DXGI 10), saturating at ±65504. In the pinned 4.6.0 Linux container, run `compressonatorcli-bin -fd BC6H -Quality 1 input.dds unsigned.dds` or `-fd BC6H_SF` for signed. The CLI accepts quality from 0 to 1. Its short help mentions BC7 for quality and omits the signed BC6H spelling. Both invocations on the 128×128 crop succeeded and emitted DXGI 95 and 96 respectively. Decode either with `compressonatorcli-bin -fd ARGB_16F encoded.dds decoded.dds`. Both results held 131072 pixel bytes in the legacy DDS float layout (FourCC 113). [Pinned format names](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp)
+
+## BC6H conformance
+
+Compile the Java tools into a temporary directory alongside the built library. The diagnostic palette and the library share a package and must use the same application class loader. Run from the repository root.
+
+```sh
+javac -cp target/classes -sourcepath tools/texture-compare -d "$CLASSES" tools/texture-compare/{HdrRuns,HdrDecoderGate,HdrReferences}.java
+java -cp target/classes tools/texture-compare/HdrInputs.java "$CORPUS" "$WORK/inputs"
+java -cp "target/classes:$CLASSES" HdrReferences "$WORK" "$CONTAINER" 1,0,0.25,0.5,0.75
+java -cp "target/classes:$CLASSES" HdrRuns "$WORK" quality BEST all
+java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" java '.*-BEST\.dds'
+java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" amd '.*-q1\.dds'
+java -cp "target/classes:$CLASSES" Bc6Conformance random "$WORK"
+```
+
+For each `random-{uf,sf}.dds`, decode with the same CLI's `-fd ARGB_16F` and run `Bc6Conformance input.dds decoded.dds`. The comparison checks every component against the Direct3D decoder and a replay of AMD's two documented differences. An unexplained sample fails the command. Both encoders' G7 metrics use the Direct3D reconstruction against identical saturated half-float sources. Signed input subtracts the median across the image's linear RGB samples before binary16 conversion.
+
+### Shared host and cache
+
+Start the HDR controllers outside the lock. Each cache miss takes the DynamisGPU wrapper for one foreground codec invocation. `lock-steps.tsv` records the UTC acquisition and worker exit, lock-owning PID, inherited descriptor and step identity. The controller releases the lock before queuing another image, sign, quality or decode. An encode key includes the SHA-256 of the complete source DDS, the binary digest, the DXGI sign and the exact binary32 quality. A decode key includes the compressed DDS digest and the output format. Entries under `~/.cache/dynamis-texture/reference/` contain the output and its SHA-256. The controller verifies the hash and extent on reuse. A digest conflict fails the step so the original evidence remains available.
+
+For a timed corpus sweep, run `HdrRuns "$WORK" time BEST 1` for one worker or replace `1` with `all`. The controller records `uptime` outside each acquisition and rechecks after acquiring. When the one-minute load exceeds four, or a sampled outside process group uses more than 1.25 cores, it waits outside the lock and retries. After 30 minutes waiting it records `lsof /tmp/dynamis-gpu-benchmark.lock` in `lock-waits.log` for the owner. [Rule 17](../../docs/dynamistexture-m3-work-order.md#rules)

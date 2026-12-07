@@ -33,3 +33,15 @@ BC2 quantizes alpha to the nearest four-bit value under PRESERVE. BC3 reuses the
 ## BC7
 
 BC7 retains its M1 partition, refinement and alpha budgets. [BC7 search, budgets and fixtures](bc7-encoder.md)
+
+## BC6H
+
+Fit RGB in ordered binary16 codes. Unsigned inputs clamp negative values to zero. Signed codes map sign and magnitude to a signed integer. Alpha is ignored after the finite-input check. Each worker uses a covariance principal axis per subset, projects the valid texels onto it, then refits the endpoints by least squares using the palette weights. The relative direction puts the anchor near the first endpoint.
+
+| Quality | Modes and shapes | Quantized endpoint refinement |
+|---|---|---|
+| FAST | Four one-subset modes, one least-squares pass | Evaluate the fitted endpoints |
+| BALANCED | Add six two-subset modes for patterns 0–11, three fitting passes | One coordinate sweep |
+| BEST | All fourteen modes and all 32 two-subset patterns, three fitting passes | Repeat sweeps on the winning block until no single ±1 field change lowers error |
+
+Quantize each endpoint at the mode's precision. Transformed modes take the shortest wrapped delta and clamp it to the field's signed range. Each candidate chooses the lowest-error legal index for every valid texel. The squared distances use exact decoder palette values and 64-bit sums. A palette interval bound rejects a candidate once the unavoidable error reaches the incumbent. Zero error is optimal. Equal scores keep the first mode, shape, endpoint step and index in traversal order. Padding uses index zero. [Decoder arithmetic and reference differences](bc-formats.md#bc6h-unsigned-and-signed-rgb)
