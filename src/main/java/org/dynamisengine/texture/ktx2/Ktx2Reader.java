@@ -124,7 +124,7 @@ public final class Ktx2Reader {
     }
     int vk = bytes.get(INT, 12);
     var known = VkFormat.fromValue(vk);
-    if (known.isPresent() && u32(16) != 1) {
+    if (known.isPresent() && u32(16) != known.get().typeSize()) {
       throw malformed(16, "invalid typeSize for format");
     }
     long declared = u32(40);

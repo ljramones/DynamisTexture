@@ -32,7 +32,7 @@ public final class Ktx2Writer {
     var header = KtxLayout.buffer(KtxLayout.HEADER + KtxLayout.INDEX_ENTRY * count);
     int dfdOffset = header.capacity();
     int kvdOffset = dfdOffset + dfd.length;
-    header.put(KtxLayout.ID).putInt(format.value()).putInt(1);
+    header.put(KtxLayout.ID).putInt(format.value()).putInt(format.typeSize());
     header.putInt(texture.width()).putInt(texture.height()).putInt(0);
     header.putInt(0).putInt(1).putInt(count).putInt(0);
     header.putInt(dfdOffset).putInt(dfd.length).putInt(kvdOffset).putInt(kvd.length);

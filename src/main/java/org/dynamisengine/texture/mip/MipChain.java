@@ -5,7 +5,7 @@ import java.util.List;
 import org.dynamisengine.texture.image.Image;
 
 /** Ordered image levels starting at full resolution.
- * Generated working levels use linear RGBA32_Q24.
+ * The LDR generator uses linear RGBA32_Q24. The HDR generator uses linear RGBA32_SFLOAT.
  *
  * @param levels immutable list of image views
  * @param allocator owner of the level storage, also used for quantization

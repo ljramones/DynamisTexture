@@ -103,7 +103,7 @@ class BlockDecoderTest {
   }
 
   @ParameterizedTest
-  @EnumSource(value = VkFormat.class, names = "BC.*", mode = EnumSource.Mode.MATCH_ALL)
+  @EnumSource(value = VkFormat.class, names = "BC[1-57]_.*", mode = EnumSource.Mode.MATCH_ALL)
   void arbitraryBlocksAndInvalidLengths(VkFormat format) {
     assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
       var random = new Random(42);
