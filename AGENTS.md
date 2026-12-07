@@ -13,6 +13,14 @@ Use Maven 3.9+ with JDK 25, without `--enable-preview` or incubator modules. Ins
 - `mvn test` runs the unit tests.
 - `mvn verify` builds the library and runs the configured checks through Maven’s verify phase.
 
+## Shared M4 Max
+
+Take the machine-wide benchmark lock for every timing run and every job using more than about four cores for over a minute. This includes Docker reference comparisons and corpus-wide encodes or sweeps. Normal builds and unit tests can run directly.
+
+Run each heavy step in the foreground with `python3 /Users/larrymitchell/Dynamis/Layer2-Geometry-Animation/DynamisGPU/scripts/with-benchmark-lock.py -- <command>`. Use foreground `docker run --rm` for a new container or one `docker exec` per step in an existing container. Release the lock between steps and during idle waits. Keep all work within its foreground command. Cache emulated reference outputs by input hash and codec settings.
+
+Before timing, check `uptime` and wait outside the lock while the load average exceeds about four. After 30 minutes of waiting, report `lsof /tmp/dynamis-gpu-benchmark.lock` to the owner. Never delete or replace the lock file.
+
 ## Style and naming
 
 Use `org.dynamisengine.texture` as the Java module name and root package. Write library code, tests, generators, comparison tools and packaging tools in Java. Rule 5 lists the permitted external tools and workflow exceptions. Mirror production packages in JUnit 5 tests and name test classes after the behavior under test, for example `PngDecoderTest.java`. Checkstyle reports against Google style. SpotBugs gates high-priority findings, and Javadoc warnings fail verification.
