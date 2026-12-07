@@ -364,4 +364,4 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 | `pngsuite/z06n2c08.png` | PngSuite permission notice | `21652fe42f472acd83dcb207806add5737db0020b21d6b38b0a00be3e9e37990` |
 | `pngsuite/z09n2c08.png` | PngSuite permission notice | `98d90a7e61aa1a9ac9d99af44dd25c70cd5a7b4a11a85da60f82923e18a78f9f` |
 
-BC6H mode witnesses are assembled directly in `Bc6Test`. The seeded binary16 digests cover 100,000 blocks per sign. The full 2K corpus stays outside Git. [Reference and conformance checks](../../../../tools/texture-compare/README.md#bc6h-conformance)
+BC6H mode witnesses are assembled directly in `Bc6Test`. The seeded binary16 digests cover 100,000 blocks per sign. `bc/bc6h-reference.tsv` records one encoded block and its unmodified Compressonator RGBA16F bytes for every wire tag and sign. `Bc6Witnesses.java` selects the first exactly agreeing block per tag from the external random run. The full 2K corpus stays outside Git. [Reference and conformance checks](../../../../tools/texture-compare/README.md#bc6h-conformance)

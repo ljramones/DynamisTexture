@@ -29,6 +29,21 @@ class Bc6Test {
     return ByteBuffer.wrap(tile).order(ByteOrder.LITTLE_ENDIAN).getShort(pixel * 8 + 2 * channel) & 65535;
   }
 
+  @Test void matchesExternalDecoderForEveryModeAndSign() throws Exception {
+    var path = java.nio.file.Path.of("src/test/resources/fixtures/bc/bc6h-reference.tsv");
+    int cases = 0;
+    for (String row : java.nio.file.Files.readAllLines(path)) {
+      if (row.startsWith("#")) continue;
+      String[] fields = row.split("\\t");
+      var hex = HexFormat.of();
+      var raw = MemorySegment.ofArray(hex.parseHex(fields[3]));
+      byte[] actual = BlockDecoder.decodeBlock(fields[0].equals("uf") ? UF : SF, raw);
+      assertArrayEquals(hex.parseHex(fields[4]), actual, fields[0] + " tag " + fields[1]);
+      cases++;
+    }
+    assertEquals(36, cases);
+  }
+
   @Test void handBuiltModesAndPartitionFixups() throws Exception {
     int[] tags = {0, 1, 2, 6, 10, 14, 18, 22, 26, 30, 3, 7, 11, 15};
     int[] widths = {10, 7, 11, 11, 11, 9, 8, 8, 8, 6, 10, 11, 12, 16};
@@ -58,6 +73,21 @@ class Bc6Test {
     int expanded = bits == 16 ? q : (2 * q + 1) * (32768 >> bits);
     // 16-bit modes skip endpoint expansion.
     return expanded * 31 / (signed ? 32 : 64);
+  }
+
+  @Test void blueDeltaBitAndSignedFinishFollowDirect3d() throws Exception {
+    byte[] tag10 = new byte[16];
+    tag10[0] = 10;
+    put(tag10, 40, 1, 1); // B2's sign bit gives delta -16; pixel 3 selects subset 1.
+    assertEquals(31503, half(BlockDecoder.decodeBlock(UF, MemorySegment.ofArray(tag10)), 3, 2));
+    assertEquals(0x81ff, half(BlockDecoder.decodeBlock(SF, MemorySegment.ofArray(tag10)), 3, 2));
+    byte[] tag15 = new byte[16];
+    tag15[0] = 15;
+    put(tag15, 39, 1, 1); // R0[15] is the lowest bit of the reversed six-bit field.
+    assertEquals(0xfc00, half(BlockDecoder.decodeBlock(SF, MemorySegment.ofArray(tag15)), 0, 0));
+    put(tag15, 5, 10, 1023);
+    put(tag15, 39, 6, 63);
+    assertEquals(0, half(BlockDecoder.decodeBlock(SF, MemorySegment.ofArray(tag15)), 0, 0));
   }
 
   @Test void negativeDeltaWrapsAtBasePrecisionAndReservedTagsReturnBlack() throws Exception {
