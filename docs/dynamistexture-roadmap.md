@@ -212,6 +212,13 @@ The desktop AAA set (M1–M4, M9–M12 and M17) ends with release 1.0.0 (TD6).
 
 **Done.** [0.2.0](https://github.com/ljramones/DynamisTexture/releases/tag/v0.2.0) released 2026-12-07 from `ef2bb9a`; [chunk 4 review](dynamistexture-m2-chunk4-review.md).
 
+**0.2.1 publication (CR32).** GitHub listed `v0.2.1` at `616037d` as the latest release, published 2026-12-07T16:14:46Z. Both assets returned HTTP 200 on an independent anonymous download. Their SHA-256 digests matched GitHub’s release metadata, and `shasum -a 256 -c SHA256SUMS` verified the ZIP. [Public release](https://github.com/ljramones/DynamisTexture/releases/tag/v0.2.1) · [Patch review](dynamistexture-0.2.1-review.md)
+
+| Public asset | Bytes | SHA-256 |
+|---|---:|---|
+| `dynamis-texture-0.2.1-maven.zip` | 4,605,569 | `68032d8885615585b81430a963d49f38d1d775ec2593e43be94b84a0ce737082` |
+| `SHA256SUMS` | 98 | `4a95f9d9f6c5688fc900dcc9edf1ec308b15439292a45eb7374e5e0330d55f99` |
+
 **BC-1. BC1.**
 - Both four-colour mode and three-colour mode with 1-bit alpha.
 - Endpoints are refined by least squares, and the effort levels match BC7's.
