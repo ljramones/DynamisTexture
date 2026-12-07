@@ -25,7 +25,7 @@ public final class TextureReport {
     try (var out = new PrintWriter(Files.newBufferedWriter(Path.of(args[6])))) {
       out.println("image,format,encoder,setting,threads,metric,gate,psnr8,ssim,source_coverage,decoded_coverage,"
           + "opaque_changed,binary_blocks_changed,max_component_error,nvidia_rgb_psnr,amd_rgb_psnr,"
-          + "angle_mean,angle_p99,angle_max,four_colour,three_colour,three_colour_black,seconds,process_wall_s,encode_cpu_s,matched_one_overhead_s");
+          + "angle_mean,angle_p99,angle_max,four_colour,three_colour,three_colour_black,seconds,process_wall_s,encode_cpu_s,matched_one_overhead_s,opaque_texel_rgb_psnr,all_texel_rgb_psnr");
       for (var entry : Corpus.verify(TextureInputs.MANIFEST, Path.of(args[1]))) {
         for (var input : TextureInputs.derive(entry)) {
           if (!input.stem().startsWith(format + "-")) {
@@ -51,6 +51,8 @@ public final class TextureReport {
           byte[] pixels = BlockDecoder.decode(vk, blocks, w, w).pixels().toArray(CorpusImage.BYTE);
           List<String> fields = new ArrayList<>(List.of(entry.name(), format, args[3], args[4], args[5]));
           long[] histogram = new long[3];
+          boolean cutout = input.format() == BlockFormat.BC1 && input.alpha();
+          String allTexelRgb = "", opaqueTexelRgb = "";
           if (input.channels() < 4) {
             var quality = TextureMetrics.scalar(input, pixels);
             fields.addAll(List.of("exact_SSE_x1225", Long.toString(TextureMetrics.exact(input, blocks)),
@@ -61,13 +63,18 @@ public final class TextureReport {
             }
             var m = Metrics.measure(input.pixels(), pixels, w, w);
             boolean rgba = input.format() == BlockFormat.BC2 || input.format() == BlockFormat.BC3;
-            fields.addAll(List.of(rgba ? "RGBA" : "RGB", number(rgba ? m.rgbaPsnr() : m.rgbPsnr()),
-                number(m.rgbPsnr()), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
+            double rgb = cutout ? rgbPsnr(input.pixels(), pixels, true) : m.rgbPsnr();
+            if (cutout) {
+              opaqueTexelRgb = number(rgb);
+              allTexelRgb = number(m.rgbPsnr());
+            }
+            fields.addAll(List.of(rgba ? "RGBA" : cutout ? "RGB_opaque" : "RGB", number(rgba ? m.rgbaPsnr() : rgb),
+                number(rgb), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
                 Long.toString(m.opaqueChanged()), Long.toString(m.binaryBlocksChanged()), Integer.toString(m.maxError())));
             if (input.format() == BlockFormat.BC1 || input.format() == BlockFormat.BC3) {
               for (var model : ColourModels.Model.values()) {
                 var alternate = ColourModels.decode(blocks, w, w, input.format() == BlockFormat.BC3, model);
-                fields.add(number(rgbPsnr(input.pixels(), alternate)));
+                fields.add(number(rgbPsnr(input.pixels(), alternate, cutout)));
               }
             } else {
               fields.addAll(List.of("", ""));
@@ -105,6 +112,8 @@ public final class TextureReport {
           } else {
             fields.addAll(List.of("", "", "", ""));
           }
+          fields.add(opaqueTexelRgb);
+          fields.add(allTexelRgb);
           out.println(String.join(",", fields));
         }
       }
@@ -137,14 +146,16 @@ public final class TextureReport {
     return Double.toString(x);
   }
 
-  private static double rgbPsnr(byte[] a, byte[] b) {
-    long error = 0;
+  private static double rgbPsnr(byte[] a, byte[] b, boolean opaqueOnly) {
+    long error = 0, samples = 0;
     for (int i = 0; i < a.length; i += 4) {
+      if (opaqueOnly && (a[i + 3] & 255) != 255) continue;
+      samples += 3;
       for (int c = 0; c < 3; c++) {
         int d = (a[i + c] & 255) - (b[i + c] & 255);
         error += d * d;
       }
     }
-    return 10 * StrictMath.log10(65025.0 * 3 * (a.length / 4) / error);
+    return 10 * StrictMath.log10(65025.0 * samples / error);
   }
 }

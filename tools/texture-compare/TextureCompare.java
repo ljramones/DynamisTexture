@@ -1,6 +1,7 @@
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -36,7 +37,11 @@ public final class TextureCompare {
     Path root = Files.createDirectories(Path.of(args[3]).resolve("java"));
     var quality = BlockQuality.valueOf(args[4].toUpperCase(Locale.ROOT));
     int cores = Runtime.getRuntime().availableProcessors();
-    int threads = args[5].equals("all") ? cores : Integer.parseInt(args[5]);
+    int threads = switch (args[5]) {
+      case "all" -> cores;
+      case "one" -> 1;
+      default -> Integer.parseInt(args[5]);
+    };
     var hashes = Files.readAllLines(TextureInputs.HASHES);
     for (var entry : Corpus.verify(TextureInputs.MANIFEST, Path.of(args[2]))) {
       if (args.length == 7 && !entry.name().equals(args[6])) {
@@ -70,6 +75,10 @@ public final class TextureCompare {
           if (System.getenv("DYNAMISGPU_BENCHMARK_LOCK_FD") == null) {
             throw new IllegalStateException("timing requires the shared lock");
           }
+          Path elapsed = root.resolve(stem + "-" + args[5] + ".seconds");
+          if (Files.isRegularFile(elapsed) && Files.isRegularFile(root.resolve(stem + ".blocks"))) {
+            continue;
+          }
           TimingLoad.awaitIdle(root, stem + "-" + args[5]);
         }
         long[] samples = new long[7];
@@ -81,10 +90,24 @@ public final class TextureCompare {
             samples[i] = System.nanoTime() - start;
           }
         }
-        Files.write(root.resolve(stem + ".blocks"), blocks.toArray(CorpusImage.BYTE));
+        byte[] encoded = blocks.toArray(CorpusImage.BYTE);
+        Path payload = root.resolve(stem + ".blocks");
+        if (timed && Files.isRegularFile(payload)) {
+          if (!Arrays.equals(encoded, Files.readAllBytes(payload))) {
+            throw new IllegalStateException("worker-dependent bytes: " + stem);
+          }
+        } else {
+          Path pending = Files.createTempFile(root, stem, ".blocks.tmp");
+          Files.write(pending, encoded);
+          Files.move(pending, payload, StandardCopyOption.ATOMIC_MOVE);
+        }
         if (timed) {
+          String prefix = stem + "-" + args[5];
+          Files.writeString(root.resolve(prefix + ".samples-ns"), Arrays.toString(samples));
           Arrays.sort(samples);
-          Files.writeString(root.resolve(stem + "-" + args[5] + ".seconds"), Double.toString(samples[3] / 1e9));
+          Path tmp = Files.createTempFile(root, prefix, ".tmp");
+          Files.writeString(tmp, Double.toString(samples[3] / 1e9));
+          Files.move(tmp, root.resolve(prefix + ".seconds"), StandardCopyOption.ATOMIC_MOVE);
         }
       }
     }
