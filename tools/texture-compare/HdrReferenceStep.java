@@ -22,7 +22,7 @@ public class HdrReferenceStep {
   public static void main(String[] args) throws Exception {
     Path work = Path.of(args[0]), input = Path.of(args[2]), output = Path.of(args[3]);
     String container = args[1], operation = args[4];
-    SharedMachine.acquired(Path.of(args[5]));
+    SharedMachine.acquired(Path.of(args[5]), operation + " " + output.getFileName());
     var cache = new ReferenceCache(input, operation);
     if (cache.restore(output)) return;
     String remote = "/tmp/dt-hdr-" + cache.inputHash + "-" + operation;

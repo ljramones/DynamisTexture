@@ -28,7 +28,7 @@ public class HdrRuns {
     int workers = args[3].equals("all") ? Runtime.getRuntime().availableProcessors() : Integer.parseInt(args[3]);
     boolean timed = task.equals("time");
     boolean worker = args.length == 6;
-    if (worker) SharedMachine.acquired(Path.of(args[5]));
+    if (worker) SharedMachine.acquired(Path.of(args[5]), task + " " + level + " " + args[3] + " " + args[4]);
     try (var files = Files.list(root.resolve("inputs"))) {
       for (Path file : files.sorted().toList()) {
         String name = file.getFileName().toString().replace(".dds", "");

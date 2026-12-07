@@ -14,9 +14,22 @@ final class SharedMachine {
   private static final Pattern LOAD = Pattern.compile("load averages?:\\s*([0-9]+(?:\\.[0-9]+)?)");
   private static final Path LOCK = Path.of("/tmp/dynamis-gpu-benchmark.lock");
 
-  static void acquired(Path marker) throws IOException {
-    if (System.getenv("DYNAMISGPU_BENCHMARK_LOCK_FD") == null) throw new IllegalStateException("shared lock required");
+  static void acquired(Path marker, String step) throws IOException {
+    String fd = System.getenv("DYNAMISGPU_BENCHMARK_LOCK_FD");
+    if (fd == null) throw new IllegalStateException("shared lock required");
+    String identity = "\t" + ProcessHandle.current().pid() + "\t" + fd + "\t" + step + "\n";
+    Path log = marker.toAbsolutePath().getParent().resolve("lock-steps.tsv");
+    Files.writeString(log, Instant.now() + "\tacquired" + identity,
+        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
     Files.writeString(marker, Instant.now().toString());
+    Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+      try {
+        Files.writeString(log, Instant.now() + "\tworker-exit" + identity,
+            java.nio.file.StandardOpenOption.APPEND);
+      } catch (IOException failure) {
+        System.err.println("Could not record worker exit: " + failure);
+      }
+    }));
   }
 
   static boolean lowLoad(Path log) throws Exception {
