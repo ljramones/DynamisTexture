@@ -31,7 +31,7 @@ final class KtxFixtures {
     int h = height;
     var levels = new ArrayList<MemorySegment>();
     while (true) {
-      int bytes = format.compressed ? Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4) * format.blockBytes() : w * h * 4;
+      int bytes = format.compressed ? Math.ceilDiv(w, 4) * Math.ceilDiv(h, 4) * format.blockBytes() : w * h * format.blockBytes();
       byte[] data = new byte[bytes];
       for (int i = 0; i < bytes; i++) {
         data[i] = (byte) (i * 47 + levels.size());

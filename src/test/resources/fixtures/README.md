@@ -1,6 +1,6 @@
 # Texture conformance fixtures
 
-**Radiance HDR.** `hdr/kloofendal.hdr` is the 128×128 crop at (800, 240) of the 2K Kloofendal 48d Partly Cloudy panorama. The test-only Java `RgbeWriter` writes normalized RGBE codes in literal new-RLE packets. `RadianceTest` also builds orientation and packet edge cases from explicit COLR words. [CC0 source](https://polyhaven.com/a/kloofendal_48d_partly_cloudy) · [Source digest](../../../../tools/corpus/corpus.tsv)
+**Radiance HDR.** The KTX2 conformance suite filters the crop through eight HDR levels, packs each of the four uncompressed float formats, and validates and reads back every level. `hdr/kloofendal.hdr` is the 128×128 crop at (800, 240) of the 2K Kloofendal 48d Partly Cloudy panorama. The test-only Java `RgbeWriter` writes normalized RGBE codes in literal new-RLE packets. `RadianceTest` also builds orientation and packet edge cases from explicit COLR words. [CC0 source](https://polyhaven.com/a/kloofendal_48d_partly_cloudy) · [Source digest](../../../../tools/corpus/corpus.tsv)
 
 **PngSuite** is Willem van Schaik’s 2017-07-19 distribution, including its logo, original README and permission notice. The archive SHA-256 is `f9b919cbc2dbca6284941c50adbe23294e3d6fb1d005a06ef5686835c7d2de60`. [Upstream archive](http://www.schaik.com/pngsuite/PngSuite-2017jul19.zip)
 

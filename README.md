@@ -30,6 +30,8 @@ Build and run the checks with JDK 25 and `mvn -B clean verify` after installing 
 dynamis-parent 1.0.1 bundle. See the [roadmap](docs/dynamistexture-roadmap.md) and
 [M3 work order](docs/dynamistexture-m3-work-order.md) for current acceptance criteria. The 0.3.0 development branch also reads Radiance RGBE through `ImageDecoders.decode`, returning linear `RGBA32_SFLOAT` pixels with alpha one. Exposure, colour correction and primaries are retained in `ImageMetadata.radianceDeclarations()`.
 
+To build an HDR mip chain, pass the decoded image, `MipSettings` and a caller-owned allocator to `HdrMipGenerator.generate`. Use `HdrQuantize.encode(chain, VkFormat.R16G16B16A16_SFLOAT)` for binary16 level payloads. Binary32, R11G11B10 and RGB9_E5 are also available. [HDR arithmetic and format layout](docs/hdr-arithmetic.md)
+
 ## Cooking a PNG
 
 ```java

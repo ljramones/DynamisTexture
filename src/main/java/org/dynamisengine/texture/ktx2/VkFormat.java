@@ -35,7 +35,19 @@ public enum VkFormat {
   /** BC7 with unsigned normalized samples. */
   BC7_UNORM_BLOCK(145, 134, 16, false),
   /** BC7 with sRGB colour. */
-  BC7_SRGB_BLOCK(146, 134, 16, true);
+  BC7_SRGB_BLOCK(146, 134, 16, true),
+  /** Four linear binary16 components. */
+  R16G16B16A16_SFLOAT(97, 1, 8, false),
+  /** Four linear binary32 components. */
+  R32G32B32A32_SFLOAT(109, 1, 16, false),
+  /** Unsigned floating-point RGB packed into one 32-bit word. */
+  B10G11R11_UFLOAT_PACK32(122, 1, 4, false),
+  /** Three nine-bit mantissas with a shared five-bit exponent. */
+  E5B9G9R9_UFLOAT_PACK32(123, 1, 4, false),
+  /** BC6H block containing unsigned HDR colour. */
+  BC6H_UFLOAT_BLOCK(143, 133, 16, false),
+  /** BC6H block containing signed HDR colour. */
+  BC6H_SFLOAT_BLOCK(144, 133, 16, false);
 
   private final int value;
   final int model;
@@ -87,6 +99,14 @@ public enum VkFormat {
       }
     }
     return Optional.empty();
+  }
+
+  int typeSize() {
+    return switch (this) {
+      case R16G16B16A16_SFLOAT -> 2;
+      case R32G32B32A32_SFLOAT, B10G11R11_UFLOAT_PACK32, E5B9G9R9_UFLOAT_PACK32 -> 4;
+      default -> 1;
+    };
   }
 
   int alignment() {
