@@ -26,7 +26,7 @@ public final class TextureTimingPairs {
       String name = path.getFileName().toString();
       String prefix = name.substring(0, name.length() - "all.wall-seconds".length());
       Path recorded = dir.resolve(prefix + "pairs.csv");
-      if (Files.exists(recorded) || NativeTime.raw(dir, prefix, "all").encodeSeconds() > 0) continue;
+      if (!needsRepeats(dir, prefix)) continue;
       int split = prefix.indexOf('-'), tool = prefix.indexOf("-rgbcx-");
       String format = prefix.substring(0, split), image = prefix.substring(split + 1, tool);
       String level = prefix.substring(tool + "-rgbcx-".length(), prefix.length() - 1);
@@ -57,6 +57,11 @@ public final class TextureTimingPairs {
     var one = NativeTime.raw(dir, stem, "one");
     var all = NativeTime.raw(dir, stem, "all");
     return new Pair(one.processSeconds(), one.cpuSeconds(), all.processSeconds(), all.cpuSeconds());
+  }
+
+  static boolean needsRepeats(Path dir, String prefix) throws IOException {
+    return !Files.isRegularFile(dir.resolve(prefix + "pairs.csv"))
+        && NativeTime.raw(dir, prefix, "all").encodeSeconds() <= 0;
   }
 
   static NativeTime all(Path dir, String prefix) throws IOException {

@@ -28,7 +28,7 @@ public final class MilestoneCurves {
       List<String> stems = names.stream().filter(name -> name.startsWith(group.format + "-")).toList();
       Path rows = work.resolve(group.name() + ".csv");
       if (!Files.exists(rows)) {
-        if (!stems.stream().allMatch(stem -> complete(root, stem, group))) {
+        if (!complete(root, stems, group)) {
           if (finish) throw new IOException("incomplete group " + group);
           continue;
         }
@@ -65,7 +65,14 @@ public final class MilestoneCurves {
     return groups;
   }
 
-  private static boolean complete(Path root, String stem, Group group) {
+  private static boolean complete(Path root, List<String> stems, Group group) throws IOException {
+    for (String stem : stems) {
+      if (!complete(root, stem, group)) return false;
+    }
+    return true;
+  }
+
+  private static boolean complete(Path root, String stem, Group group) throws IOException {
     if (group.javaEncoder()) {
       Path dir = root.resolve("java");
       return Files.isRegularFile(dir.resolve(stem + "-" + group.setting + "-one.seconds"))
@@ -73,8 +80,10 @@ public final class MilestoneCurves {
     }
     Path dir = root.resolve("ref");
     String prefix = stem + "-" + group.encoder + "-" + group.setting + "-";
-    return group.timed() ? Files.isRegularFile(dir.resolve(prefix + "one.wall-seconds"))
-        && Files.isRegularFile(dir.resolve(prefix + "all.wall-seconds")) : Files.isRegularFile(dir.resolve(prefix + "quality.dds"));
+    if (!group.timed()) return Files.isRegularFile(dir.resolve(prefix + "quality.dds"));
+    return Files.isRegularFile(dir.resolve(prefix + "one.wall-seconds"))
+        && Files.isRegularFile(dir.resolve(prefix + "all.wall-seconds"))
+        && !TextureTimingPairs.needsRepeats(dir, prefix);
   }
 
   private static void collect(Group group, Path corpus, Path root, Path rows) throws Exception {
