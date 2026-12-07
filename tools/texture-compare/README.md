@@ -107,3 +107,19 @@ Save the six unmodified 2K Radiance downloads under their manifest filenames. Ru
 | Sunset | Venice Sunset | 2670.51520 | 0.290429688 | 0.0125734497 |
 
 `java -cp target/classes tools/texture-compare/FloatDds.java INPUT.hdr input.dds` writes DX10 R16G16B16A16_FLOAT (DXGI 10), saturating at ±65504. In the pinned 4.6.0 Linux container, run `compressonatorcli-bin -fd BC6H -Quality 1 input.dds unsigned.dds` or `-fd BC6H_SF` for signed. The CLI accepts quality from 0 to 1. Its short help mentions BC7 for quality and omits the signed BC6H spelling. Both invocations on the 128×128 crop succeeded and emitted DXGI 95 and 96 respectively. Decode either with `compressonatorcli-bin -fd ARGB_16F encoded.dds decoded.dds`. Both results held 131072 pixel bytes in the legacy DDS float layout (FourCC 113). [Pinned format names](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp)
+
+## BC6H conformance
+
+Compile the Java tools into a temporary directory alongside the built library. The diagnostic palette and the library share a package and must use the same application class loader. Run from the repository root.
+
+```sh
+javac -cp target/classes -sourcepath tools/texture-compare -d "$CLASSES" tools/texture-compare/{HdrRuns,HdrDecoderGate}.java
+java -cp target/classes tools/texture-compare/HdrInputs.java "$CORPUS" "$WORK/inputs"
+java tools/texture-compare/HdrReferences.java "$WORK" "$CONTAINER" 1,0,0.25,0.5,0.75
+java -cp "target/classes:$CLASSES" HdrRuns "$WORK" quality BEST all
+java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" java '.*-BEST\.dds'
+java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" amd '.*-q1\.dds'
+java -cp "target/classes:$CLASSES" Bc6Conformance random "$WORK"
+```
+
+For each `random-{uf,sf}.dds`, decode with the same CLI's `-fd ARGB_16F` and run `Bc6Conformance input.dds decoded.dds`. The comparison checks every component against the Direct3D decoder and a replay of AMD's two documented differences. An unexplained sample fails the command. Both encoders' G7 metrics use the Direct3D reconstruction against identical saturated half-float sources. Signed input subtracts the median across the image's linear RGB samples before binary16 conversion.

@@ -3,6 +3,7 @@
 - [Project overview](../README.md) and [contributor guide](../AGENTS.md)
 - [Planning and review conventions](../CLAUDE.md)
 - [Charter](charter.md) and [milestone roadmap](dynamistexture-roadmap.md)
+- [BC6H decoder conformance](bc-formats.md#bc6h-unsigned-and-signed-rgb) and [encoder search](bc-encoders.md#bc6h)
 - [HDR mip arithmetic and Vulkan float packing](hdr-arithmetic.md)
 - [M3 chunk 1 review](dynamistexture-m3-chunk1-review.md)
 - [M3 HDR work order and acceptance checks](dynamistexture-m3-work-order.md)

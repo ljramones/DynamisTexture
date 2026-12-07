@@ -36,6 +36,8 @@ record ReferenceDds(VkFormat format, int width, int height, MemorySegment blocks
         case 81 -> VkFormat.BC4_SNORM_BLOCK;
         case 83 -> VkFormat.BC5_UNORM_BLOCK;
         case 84 -> VkFormat.BC5_SNORM_BLOCK;
+        case 95 -> VkFormat.BC6H_UFLOAT_BLOCK;
+        case 96 -> VkFormat.BC6H_SFLOAT_BLOCK;
         case 98 -> VkFormat.BC7_UNORM_BLOCK;
         case 99 -> VkFormat.BC7_SRGB_BLOCK;
         default -> throw new IOException("unexpected DXGI format: " + path);

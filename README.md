@@ -20,6 +20,8 @@ RGBA8 levels can also use `BlockFormat.BC1`, `BC2` or `BC3`. BC1 preserves binar
 
 For linear one- or two-channel levels use `BlockFormat.BC4` or `BlockFormat.BC5`. The input layout selects UNORM or SNORM. BEST minimizes exact-fraction scalar error independently for each channel. [Scalar encoder search](docs/bc-encoders.md)
 
+For HDR blocks, pass a linear `RGBA16_SFLOAT` image to `BlockEncoder.encode` with `BlockFormat.BC6H_UFLOAT` or `BC6H_SFLOAT`. Both decode to linear binary16 RGB with alpha one. [BC6H search levels](docs/bc-encoders.md#bc6h)
+
 See the [BC7 encoder](docs/bc7-encoder.md) for quality levels and alpha guarantees.
 
 Use `Ktx2Writer.write(texture, path)` to store RGBA8, BC1–BC5 or BC7 levels. To read a file without
