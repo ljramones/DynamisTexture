@@ -84,7 +84,8 @@ class MipOracleTest {
         new Case("roughness", FIXTURES.resolve("cook/roughness.png"), Usage.DATA)));
     String corpus = System.getenv("DYNAMIS_TEXTURE_CORPUS");
     if (corpus != null) {
-      var manifest = Files.readAllLines(Path.of("tools/corpus/corpus.tsv"));
+      var manifest = Files.readAllLines(Path.of("tools/corpus/corpus.tsv")).stream()
+          .filter(row -> !row.split("\\t")[1].equals("hdr")).toList();
       assertEquals(13, manifest.size(), "header and twelve pinned inputs");
       for (String line : manifest.subList(1, manifest.size())) {
         String[] fields = line.split("\t");

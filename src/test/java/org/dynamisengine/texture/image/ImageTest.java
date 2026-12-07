@@ -64,14 +64,14 @@ class ImageTest {
       assertEquals(channels * bytes, format.bytesPerPixel());
       assertEquals(bytes, format.bytesPerChannel());
       assertEquals(channels == 4, format.hasAlpha());
-      assertEquals(format == PixelFormat.RGBA32_SFLOAT, format.isFloat());
+      assertEquals(format.name().endsWith("_SFLOAT"), format.isFloat());
       int stride = channels * bytes + 1;
       var data = Arena.ofAuto().allocate(stride * 2);
       for (int c = 0; c < channels; c++) {
         int offset = stride + c * bytes;
         switch (bytes) {
           case 1 -> data.set(ValueLayout.JAVA_BYTE, offset, (byte) (51 * (c + 1)));
-          case 2 -> data.set(shortLE, offset, (short) (13107 * (c + 1)));
+          case 2 -> data.set(shortLE, offset, format.isFloat() ? Float.floatToFloat16((c + 1) / 5f) : (short) (13107 * (c + 1)));
           default -> {
             if (format.isFloat()) data.set(floatLE, offset, (c + 1) / 5f);
             else data.set(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN), offset,
@@ -90,6 +90,7 @@ class ImageTest {
         assertEquals(PixelFormat.RGBA32_SFLOAT, result.format());
         for (int c = 0; c < 4; c++) {
           double v = c == 3 && channels < 4 ? 1 : channels == 1 ? 0.2 : (c + 1) / 5.0;
+          if (format == PixelFormat.RGBA16_SFLOAT) v = Float.float16ToFloat(Float.floatToFloat16((float) v));
           if (channels == 2 && c == 2) v = 0;
           if (channels == 2 && c < 2) {
             float linear = result.pixels().get(floatLE, 16 + 4 * c);

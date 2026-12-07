@@ -92,3 +92,18 @@ Counts cover all four inputs. The difference is Java minus the reference in stor
 | Compressonator | BC5_S | scalar | 7,676 | 49,668 | 0 |
 
 rgbcx BC1 and BC3 colour matched exactly. Its scalar truncation accounts for the +1 differences. Compressonator's legacy four-colour decoder uses integer divisions such as `(2 * r0 + r1) / 3`, which can produce a colour code one below the rounded model. All signed scalar differences were within one. [AMD colour decoder](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/cmp_compressonatorlib/dxtc/codec_dxtc_rgba.cpp#L490) · [Decoder contract](../../docs/bc-formats.md)
+
+## M3 HDR inputs and references
+
+Save the six unmodified 2K Radiance downloads under their manifest filenames. Run `java -cp target/classes tools/texture-compare/HdrCorpus.java CORPUS` to check each SHA-256, decode all 2048×1024 texels and reproduce this table. Each file is CC0. Luminance uses linear Rec.709 coefficients (0.2126, 0.7152, 0.0722), without exposure correction or solid-angle weighting. The median averages the middle two values. P1 uses sorted index floor((N−1)/100). [Download URLs and SHA-256](../corpus/corpus.tsv)
+
+| Scene | Panorama | Peak | Median | P1 |
+|---|---|---:|---:|---:|
+| Direct sun | Kloofendal 48d Partly Cloudy | 73217.9456 | 0.190743359 | 0.0246089844 |
+| Overcast | Overcast Soil | 5.27533125 | 0.0805036133 | 0.0165058838 |
+| Window-lit interior | Brown Photostudio 02 | 110.827400 | 0.288060156 | 0.00872738037 |
+| Night point lights | Shanghai Bund | 29373.5424 | 0.0371801758 | 0.00308342896 |
+| Studio | Studio Small 09 | 543.412000 | 0.302729297 | 0.00374349365 |
+| Sunset | Venice Sunset | 2670.51520 | 0.290429688 | 0.0125734497 |
+
+`java -cp target/classes tools/texture-compare/FloatDds.java INPUT.hdr input.dds` writes DX10 R16G16B16A16_FLOAT (DXGI 10), saturating at ±65504. In the pinned 4.6.0 Linux container, run `compressonatorcli-bin -fd BC6H -Quality 1 input.dds unsigned.dds` or `-fd BC6H_SF` for signed. The CLI accepts quality from 0 to 1. Its short help mentions BC7 for quality and omits the signed BC6H spelling. Both invocations on the 128×128 crop succeeded and emitted DXGI 95 and 96 respectively. Decode either with `compressonatorcli-bin -fd ARGB_16F encoded.dds decoded.dds`. Both results held 131072 pixel bytes in the legacy DDS float layout (FourCC 113). [Pinned format names](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp)

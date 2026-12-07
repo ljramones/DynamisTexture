@@ -59,6 +59,31 @@ public final class Images {
         ColorSpace.LINEAR, stride, result);
   }
 
+  /** Checks all stored floating-point channels for NaN and infinity.
+   *
+   * @param image source view, including any row padding
+   * @throws IllegalArgumentException with coordinates and channel of the first non-finite sample
+   */
+  public static void requireFinite(Image image) {
+    if (!image.format().isFloat()) {
+      return;
+    }
+    int bytes = image.format().bytesPerChannel();
+    for (int y = 0; y < image.height(); y++) {
+      for (int x = 0; x < image.width(); x++) {
+        for (int c = 0; c < 4; c++) {
+          long offset = y * image.rowStride() + (4L * x + c) * bytes;
+          float value = bytes == 4 ? image.pixels().get(F32, offset)
+              : Float.float16ToFloat(image.pixels().get(U16, offset));
+          if (!Float.isFinite(value)) {
+            throw new IllegalArgumentException("non-finite sample at x=" + x + ", y=" + y
+                + ", channel=" + "RGBA".charAt(c));
+          }
+        }
+      }
+    }
+  }
+
   private static float sample(Image image, long offset, boolean srgb) {
     MemorySegment pixels = image.pixels();
     if (image.format().bytesPerChannel() == 1) {
@@ -66,6 +91,7 @@ public final class Images {
       return (float) (srgb ? Transfer.fromSrgb8(code) : code / 255.0);
     }
     double value = switch (image.format()) {
+      case RGBA16_SFLOAT -> Float.float16ToFloat(pixels.get(U16, offset));
       case RGBA32_SFLOAT -> pixels.get(F32, offset);
       case RGBA32_Q24 -> pixels.get(
           ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN), offset) * 0x1.0p-24;

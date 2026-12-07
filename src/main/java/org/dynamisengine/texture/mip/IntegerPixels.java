@@ -5,6 +5,7 @@ import java.lang.foreign.ValueLayout;
 import java.nio.ByteOrder;
 import org.dynamisengine.texture.image.ColorSpace;
 import org.dynamisengine.texture.image.Image;
+import org.dynamisengine.texture.image.PixelFormat;
 
 /** Integer-only operations shared by base conversion, both filter passes and quantization. */
 final class IntegerPixels {
@@ -39,6 +40,13 @@ final class IntegerPixels {
             if (format.bytesPerChannel() == 1) {
               int b = source.pixels().get(ValueLayout.JAVA_BYTE, at) & 255;
               value = transfer ? MipPlan.FROM_8[b] : linear(b, 255);
+            } else if (format == PixelFormat.RGBA16_SFLOAT) {
+              int bits = source.pixels().get(U16, at) & 65535;
+              int exponent = bits >>> 10;
+              int fraction = bits & 1023;
+              int q = bits >= 32768 ? 0 : exponent == 0 ? fraction
+                  : exponent >= 15 ? UNIT : (1024 + fraction) << (exponent - 1);
+              value = transfer ? decodeWideSrgb(q) : q;
             } else if (format.bytesPerChannel() == 2) {
               int v = source.pixels().get(U16, at) & 65535;
               value = transfer ? MipPlan.FROM_16[v] : linear(v, 65535);
