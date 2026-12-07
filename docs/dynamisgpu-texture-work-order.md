@@ -195,7 +195,10 @@ Public `encode*` (results stay on the device) and read-back methods, with the co
 
 - **Measure** on the M4 Max under the lock, at 4096² and 8192² synthetic RGBA8 sRGB sources, BOX and KAISER, alpha weighting on:
   - upload, compute and readback time, separately (GPU timestamps for compute);
-  - compute as a fraction of the device's measured streaming bandwidth, with DynamisGPU's streaming-read measurement as the denominator;
+  - compute as a fraction of the device's streaming-read bandwidth;
+    - `GemmF16Conformance.decodeBandwidth` left the reactor with B20 (GT0), so measure the denominator in the same locked run: a kernel that streams at least 1 GiB from a buffer and writes a negligible result.
+    - Use a public `dynamis-gpu-kernels` reduction, or a test-only read kernel in `dynamis-gpu-texture`.
+    - Cite the historical figure in `docs/benchmarks-1.14.1.md` beside it;
   - DynamisTexture's own all-core CPU time on the same image.
 - **Target:** at least 50% of streaming bandwidth for compute.
 - **If it's missed:** say what limits it (64-bit multiplies, the square root, dispatch count, the coverage reductions) and what you tried. Don't stop. The reviewer decides.
