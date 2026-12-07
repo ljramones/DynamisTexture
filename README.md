@@ -8,14 +8,14 @@ It is a Layer 2 library, alongside MeshForge, DynamisGltf and Animis.
 
 ## Status
 
-Version 0.1.0 decodes PNG (including Adam7 and 16-bit samples), resolves colour
-declarations, and converts read-only image views to linear RGBA floats. Use
+Version 0.2.0 decodes PNG (including Adam7 and 16-bit samples), resolves colour
+declarations, and builds linear Q24 mip levels from read-only image views. Use
 `ImageDecoders.decode(path, DecodeOptions.defaults())` to read pixels and colour metadata.
 Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit interpretation even if colour metadata is unreadable. Stream input uses bounded native memory.
 Generate linear-light mip levels with `MipGenerator.generate(image, MipSettings.defaults(), allocator)`.
 Use `Quantize.toRgba8(chain, ColorSpace.SRGB)` to produce eight-bit levels; alpha stays linear.
 
-On the 0.2.0-SNAPSHOT branch, encode an RGBA8 level with `BlockEncoder.encode(image, BlockFormat.BC7, settings)`, using `BlockSettings.defaults()` for balanced search. Get its Vulkan format with `BlockEncoder.vkFormat(BlockFormat.BC7, image, settings.alphaPolicy())`. `BlockDecoder.decode(vkFormat, blocks, width, height)` also reads BC1–BC5. BC4 returns one channel and BC5 returns two, preserving signedness. Cook version 2 builds linear RGBA32_Q24 mip levels with the same integer tables exposed by `MipGenerator.plan`. [Block layouts](docs/bc-formats.md)
+Encode an RGBA8 level with `BlockEncoder.encode(image, BlockFormat.BC7, settings)`, using `BlockSettings.defaults()` for balanced search. Get its Vulkan format with `BlockEncoder.vkFormat(BlockFormat.BC7, image, settings.alphaPolicy())`. `BlockDecoder.decode(vkFormat, blocks, width, height)` also reads BC1–BC5. BC4 returns one channel and BC5 returns two, preserving signedness. Cook version 2 builds linear RGBA32_Q24 mip levels with the same integer tables exposed by `MipGenerator.plan`. [Block layouts](docs/bc-formats.md)
 RGBA8 levels can also use `BlockFormat.BC1`, `BC2` or `BC3`. BC1 preserves binary alpha, BC2 uses four bits per alpha and BC3 fits an interpolated alpha plane. [Colour encoder search](docs/bc-encoders.md#bc1-bc2-and-bc3-colour)
 
 For linear one- or two-channel levels use `BlockFormat.BC4` or `BlockFormat.BC5`. The input layout selects UNORM or SNORM. BEST minimizes exact-fraction scalar error independently for each channel. [Scalar encoder search](docs/bc-encoders.md)
@@ -86,12 +86,12 @@ Choose the `format` and `quality` components in an explicit `CookSettings` for B
 
 | | |
 |---|---|
-| Maven | `org.dynamisengine:dynamis-texture:0.1.0` |
+| Maven | `org.dynamisengine:dynamis-texture:0.2.0` |
 | Java module | `org.dynamisengine.texture` |
 | Requires | JDK 25, Maven 3.9+ |
 
 Install the parent and texture Maven bundles with their included installers. To build a bundle of the current checkout locally, run `mvn -B clean verify` followed by `java tools/release/PackageRelease.java`.
-The ZIP and `SHA256SUMS` are written to `target/release/`. [0.1.0 release notes and installation](docs/releases/0.1.0.md)
+The ZIP and `SHA256SUMS` are written to `target/release/`. [0.2.0 release notes and installation](docs/releases/0.2.0.md)
 
 ## License
 

@@ -60,4 +60,5 @@ jobs:
           src=tools/release/consumer-smoke/src
           javac --release 25 --module-path "$jar" -d "$classes" "$src/module-info.java" "$src/org/dynamisengine/texture/consumer/ConsumerSmoke.java"
           java --module-path "$classes:$jar" -m org.dynamisengine.texture.consumer/org.dynamisengine.texture.consumer.ConsumerSmoke \
-            src/test/resources/fixtures/mip/plant-leaves.png "$RUNNER_TEMP/consumer.ktx2"
+            src/test/resources/fixtures/mip/plant-leaves.png "$RUNNER_TEMP/consumer-leaf.ktx2" \
+            src/test/resources/fixtures/bc7/normal.png "$RUNNER_TEMP/consumer-normal.ktx2"
