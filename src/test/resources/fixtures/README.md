@@ -37,7 +37,7 @@ ktx create --format R8G8B8A8_SRGB --assign-tf srgb --generate-mipmap src/test/re
 | Path | Source and license | SHA-256 |
 |---|---|---|
 | `cook/roughness.png` | Rusty Painted Metal, CC0 | `88e01481ddba77837039299e99c8a8315572bc7e29276cebd4842dc2cda0dc46` |
-| `colour-regression.tsv` | Generated measurements of CC0 crops, Apache-2.0 | `297c891165c06fe4f61d3aef67890a53a7b2a7adda8779ce8b9b7d4b278d4d92` |
+| `colour-regression.tsv` | Generated measurements of CC0 crops, Apache-2.0 | `84e07d7068ba8dd55134901c4598dfc85cce7cab098711b3ca977f151acb6855` |
 | `scalar-regression.tsv` | Generated measurements of CC0 crops, Apache-2.0 | `5d5b26e5c8781979797dbe67c68fafd67191e42e80e6f4da693a05cac6d7dccc` |
 | `bc/amd/albedo-BC1-alpha-decoded.dds` | Potted Plant 02, CC0 | `aa38b690326684a93ba302ae7fdacf7f6b61144b54dbcdac94e4797d62e891cb` |
 | `bc/amd/albedo-BC1-alpha.dds` | Potted Plant 02, CC0 | `c0eca643362ecc7efcacc3f4b604f7c5ac171cab9d59399a7eff7b4cf5ddf92a` |

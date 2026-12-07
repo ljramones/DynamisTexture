@@ -2,12 +2,15 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
+import org.dynamisengine.texture.bc.BlockFormat;
 
 /** Stored-code NVIDIA and AMD models from pinned rgbcx.cpp, lines 382–389 and 2929–3001. */
 final class ColourModels {
   enum Model { NVIDIA, AMD }
 
-  static byte[] decode(MemorySegment blocks, int w, int h, boolean bc3, Model model) {
+  static byte[] decode(MemorySegment blocks, int w, int h, BlockFormat format, Model model) {
+    boolean bc3 = format == BlockFormat.BC3;
+    boolean bc2 = format == BlockFormat.BC2;
     byte[] output = new byte[4 * w * h];
     int[][] palette = new int[4][3];
     int[] alpha = new int[8];
@@ -15,9 +18,11 @@ final class ColourModels {
     for (int y = 0; y < h; y += 4) {
       for (int x = 0; x < w; x += 4) {
         long alphas = 0;
-        if (bc3) {
+        if (bc2 || bc3) {
           alphas = blocks.get(TextureMetrics.LE, offset);
           offset += 8;
+        }
+        if (bc3) {
           int a = (int) alphas & 255, b = (int) (alphas >>> 8) & 255;
           alpha[0] = a;
           alpha[1] = b;
@@ -32,7 +37,7 @@ final class ColourModels {
         long word = blocks.get(TextureMetrics.LE, offset);
         offset += 8;
         int a = (int) word & 65535, b = (int) (word >>> 16) & 65535;
-        boolean four = bc3 || a > b;
+        boolean four = bc2 || bc3 || a > b;
         for (int c = 0; c < 3; c++) {
           int shift = c == 0 ? 11 : c == 1 ? 5 : 0;
           boolean green = c == 1;
@@ -46,7 +51,7 @@ final class ColourModels {
           palette[3][c] = four ? interpolate(model, green, false, v, u, q, p) : 0;
         }
         int selectors = (int) (word >>> 32);
-        for (int i = 0; i < 16; i++, selectors >>>= 2, alphas >>>= 3) {
+        for (int i = 0; i < 16; i++, selectors >>>= 2, alphas >>>= bc2 ? 4 : 3) {
           if (x + i % 4 >= w || y + i / 4 >= h) {
             continue;
           }
@@ -55,7 +60,7 @@ final class ColourModels {
           for (int c = 0; c < 3; c++) {
             output[dst + c] = (byte) palette[index][c];
           }
-          output[dst + 3] = (byte) (bc3 ? alpha[(int) alphas & 7] : !four && index == 3 ? 0 : 255);
+          output[dst + 3] = (byte) (bc2 ? (alphas & 15) * 17 : bc3 ? alpha[(int) alphas & 7] : !four && index == 3 ? 0 : 255);
         }
       }
     }
@@ -89,7 +94,7 @@ final class ColourModels {
             throw new IllegalStateException("bc7enc failed for " + name);
           }
           var surface = ReferenceDds.read(dds);
-          byte[] bytes = decode(surface.blocks(), surface.width(), surface.height(), format.equals("3"), model);
+          byte[] bytes = decode(surface.blocks(), surface.width(), surface.height(), format.equals("3") ? BlockFormat.BC3 : BlockFormat.BC1, model);
           var color = ImageIO.read(rgb.toFile()).getRaster();
           var alpha = ImageIO.read(output.resolve(name + "_alpha.png").toFile()).getRaster();
           for (int i = 0; i < bytes.length; i++) {

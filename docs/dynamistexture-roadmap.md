@@ -676,5 +676,5 @@ Q1, on a reference decoder for EXR, is settled by O3: OpenEXR's own tools verify
 | M10. RDO and supercompression | | 0.6.0 | Not started |
 | M11. Material cooking | | 0.7.0 | Not started |
 | M12. Environment maps and shapes | | 1.0.0, once M17 is complete | Not started |
-| M17. GPU acceleration (parallel, in DynamisGPU) | DynamisGPU's | DynamisGPU releases | Brief for GPU-1 and GPU-2 written 2026-12-06 ([brief](dynamistexture-gpu-1-2-brief.md)). GPU-1 waits for DynamisGPU 2.0.0; GPU-2 also waits for 0.2.0. |
+| M17. GPU acceleration (parallel, in DynamisGPU) | DynamisGPU's | DynamisGPU releases | Work order issued 2026-12-07 ([work order](dynamisgpu-texture-work-order.md)); runs in a DynamisGPU Codex session. |
 | M5, M6, M13, M14, M15, M7, M8, M16 | | 1.x | Not started |

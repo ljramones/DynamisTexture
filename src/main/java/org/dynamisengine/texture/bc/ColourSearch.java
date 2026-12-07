@@ -260,7 +260,7 @@ final class ColourSearch implements BlockDriver.Worker {
 
   private void refine() {
     for (int round = 0; round < 8; round++) {
-      long start = block;
+      final long start = block;
       int d = four ? 3 : 2;
       int aa = 0;
       int bb = 0;
