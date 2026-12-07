@@ -20,6 +20,7 @@
 - [BC1–BC5 block layouts and decoding](bc-formats.md) and [reference tools and conformance counts](../tools/texture-compare/README.md)
 - [BC1–BC5 encoder searches and objectives](bc-encoders.md)
 - [BC7 encoder search and error metric](bc7-encoder.md) and [reference build](../tools/texture-compare/bc7.md)
+- [M2 milestone quality and timing curves](benchmarks/bc1-5-2026-12-06.md) and [per-image measurements](benchmarks/bc1-5-2026-12-06.csv)
 - [M2 scalar quality and normal-map evidence](benchmarks/bc45-g2-2026-12-06.md) and [BC1–BC3 gates and mode usage](benchmarks/bc123-2026-12-06.md)
 - [M1 native BC7 quality and speed comparison](benchmarks/bc7-2026-12-06.md)
 - [0.1.0 release notes and install instructions](releases/0.1.0.md) and [unreleased changes](releases/unreleased.md)
