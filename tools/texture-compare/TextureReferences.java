@@ -52,7 +52,7 @@ public final class TextureReferences {
         if (format.equals("BC1")) {
           command.addAll(List.of("-RefineSteps", setting.substring(3)));
           if (stem.endsWith("-fern") || stem.endsWith("-grass")) {
-            command.addAll(List.of("-AlphaThreshold", "128"));
+            command.addAll(List.of("-DXT1UseAlpha", "1", "-AlphaThreshold", "128"));
           }
         }
       } else {

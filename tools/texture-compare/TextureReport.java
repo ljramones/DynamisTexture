@@ -64,20 +64,22 @@ public final class TextureReport {
             var m = Metrics.measure(input.pixels(), pixels, w, w);
             boolean rgba = input.format() == BlockFormat.BC2 || input.format() == BlockFormat.BC3;
             double rgb = cutout ? rgbPsnr(input.pixels(), pixels, true) : m.rgbPsnr();
+            boolean maskChanged = cutout && m.binaryBlocksChanged() != 0;
             if (cutout) {
-              opaqueTexelRgb = number(rgb);
+              opaqueTexelRgb = maskChanged ? "" : number(rgb);
               allTexelRgb = number(m.rgbPsnr());
             }
-            fields.addAll(List.of(rgba ? "RGBA" : cutout ? "RGB_opaque" : "RGB", number(rgba ? m.rgbaPsnr() : rgb),
-                number(rgb), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
+            String metric = maskChanged ? "ignores alpha" : rgba ? "RGBA" : cutout ? "RGB_opaque" : "RGB";
+            fields.addAll(List.of(metric, maskChanged ? "" : number(rgba ? m.rgbaPsnr() : rgb),
+                maskChanged ? "" : number(rgb), number(m.ssim()), number(m.sourceCoverage()), number(m.decodedCoverage()),
                 Long.toString(m.opaqueChanged()), Long.toString(m.binaryBlocksChanged()), Integer.toString(m.maxError())));
-            if (input.format() == BlockFormat.BC1 || input.format() == BlockFormat.BC3) {
-              for (var model : ColourModels.Model.values()) {
-                var alternate = ColourModels.decode(blocks, w, w, input.format() == BlockFormat.BC3, model);
+            for (var model : ColourModels.Model.values()) {
+              if (maskChanged) {
+                fields.add("");
+              } else {
+                var alternate = ColourModels.decode(blocks, w, w, input.format(), model);
                 fields.add(number(rgbPsnr(input.pixels(), alternate, cutout)));
               }
-            } else {
-              fields.addAll(List.of("", ""));
             }
             int bytes = vk.blockBytes();
             for (long p = 0; p < blocks.byteSize(); p += bytes) {

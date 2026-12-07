@@ -99,6 +99,29 @@ class ColourEncoderTest {
     }
   }
 
+  @Test void equalIdealErrorsPreferNarrowerSolidAndNonSolidEndpoints() throws Exception {
+    byte[] grey = new byte[64];
+    Arrays.fill(grey, (byte) 101);
+    for (int i = 3; i < grey.length; i += 4) grey[i] = -1;
+    byte[] patterned = java.util.HexFormat.of().parseHex(
+        "333132ff34312dff303330ff2f312fff32322eff2f322cff2e2e2fff303130ff"
+            + "2c3032ff343331ff2f3430ff332f34ff303032ff312f34ff2d3131ff342d2fff");
+    for (byte[] source : new byte[][]{grey, patterned}) {
+      var image = Bc7Fixtures.image(4, 4, source);
+      var encoded = BlockEncoder.encode(image, BlockFormat.BC2, BEST);
+      var vk = BlockEncoder.vkFormat(BlockFormat.BC2, image, AlphaPolicy.PRESERVE);
+      byte[] decoded = BlockDecoder.decodeBlock(vk, encoded);
+      int error = 0;
+      for (int i = 0; i < source.length; i++) {
+        int delta = (source[i] & 255) - (decoded[i] & 255);
+        error += delta * delta;
+      }
+      int endpoints = (int) encoded.get(LE, 8);
+      assertEquals(source == grey ? 0 : 183, error);
+      assertEquals(source == grey ? 17 : 8, SolidColour.spread(endpoints & 65535, endpoints >>> 16));
+    }
+  }
+
   @Test void bc3BestMatchesConstrainedAlphaOracle() {
     assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
       int[][] costs = ScalarEncoderTest.oracle(false);

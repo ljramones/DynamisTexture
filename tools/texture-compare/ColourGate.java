@@ -23,14 +23,15 @@ public final class ColourGate {
       for (var e : ours.entrySet()) {
         String image = e.getKey();
         double java = score(e.getValue(), format);
-        double reference = score(amd.get(image), format);
+        boolean cutout = format.equals("BC1") && e.getValue()[5].equals("RGB_opaque");
+        double reference = referenceScore(amd.get(image), format, cutout);
         String nativeScore = "";
         if (!rgbcx.isEmpty()) {
-          double nativeValue = score(rgbcx.get(image), format);
-          nativeScore = Double.toString(nativeValue);
+          double nativeValue = referenceScore(rgbcx.get(image), format, cutout);
+          nativeScore = rgbcx.get(image)[6];
           reference = Math.max(reference, nativeValue);
         }
-        boolean gated = !format.equals("BC2") && !(format.equals("BC1") && (image.equals("fern") || image.equals("grass")));
+        boolean gated = !format.equals("BC2") && !cutout;
         double gap = java == reference ? 0 : reference - java;
         if (gated) {
           gaps.add(gap);
@@ -38,7 +39,8 @@ public final class ColourGate {
           worst = Math.max(worst, gap);
         }
         output.add(String.join(",", format, image, e.getValue()[5], Boolean.toString(gated),
-            Double.toString(java), nativeScore, amd.get(image)[6], Double.toString(gap)));
+            Double.toString(java), nativeScore, amd.get(image)[6],
+            reference == Double.NEGATIVE_INFINITY ? "" : Double.toString(gap)));
       }
       int n = gaps.size();
       if (n > 0) {
@@ -57,6 +59,13 @@ public final class ColourGate {
     if (verdict != 0) {
       System.exit(verdict);
     }
+  }
+
+  private static double referenceScore(String[] row, String format, boolean cutout) {
+    if (cutout && row[5].equals("ignores alpha") && row[6].isEmpty()) {
+      return Double.NEGATIVE_INFINITY;
+    }
+    return score(row, format);
   }
 
   private static double score(String[] row, String format) {

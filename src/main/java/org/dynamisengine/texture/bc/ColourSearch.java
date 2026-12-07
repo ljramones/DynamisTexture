@@ -31,6 +31,7 @@ final class ColourSearch implements BlockDriver.Worker {
   private boolean four;
   private boolean black;
   private int best;
+  private int bestSpread;
   private long block;
   private int count;
   private int sumSquares;
@@ -72,15 +73,17 @@ final class ColourSearch implements BlockDriver.Worker {
     }
     transparentMask = mask ^ opaqueMask;
     int error = Integer.MAX_VALUE;
+    int spread = Integer.MAX_VALUE;
     long winner = 0;
     if (transparentMask == 0) {
       search(true);
       error = best;
+      spread = bestSpread;
       winner = block;
     }
-    if (format == BlockFormat.BC1 && error != 0) {
+    if (format == BlockFormat.BC1 && (error != 0 || spread != 0)) {
       search(false);
-      if (best < error) {
+      if (best < error || (best == error && bestSpread < spread)) {
         winner = block;
       }
     }
@@ -91,6 +94,7 @@ final class ColourSearch implements BlockDriver.Worker {
     four = fourColour;
     black = !four && alpha == AlphaPolicy.NONE;
     best = Integer.MAX_VALUE;
+    bestSpread = Integer.MAX_VALUE;
     block = 0;
     if (opaqueMask == 0) {
       evaluate(0, 0);
@@ -107,7 +111,7 @@ final class ColourSearch implements BlockDriver.Worker {
       return;
     }
     fit(opaqueMask);
-    if (black && quality != BlockQuality.FAST && best != 0) {
+    if (black && quality != BlockQuality.FAST && !unbeatable()) {
       int included = opaqueMask;
       for (int bits = opaqueMask; bits != 0; bits &= bits - 1) {
         int i = Integer.numberOfTrailingZeros(bits);
@@ -119,12 +123,16 @@ final class ColourSearch implements BlockDriver.Worker {
         fit(included);
       }
     }
-    if (quality != BlockQuality.FAST && best != 0) {
+    if (quality != BlockQuality.FAST && !unbeatable()) {
       refine();
       if (quality == BlockQuality.BEST) {
         neighbours();
       }
     }
+  }
+
+  private boolean unbeatable() {
+    return best == 0 && bestSpread == 0;
   }
 
   private void seedSolid(int[] rgb) {
@@ -199,7 +207,7 @@ final class ColourSearch implements BlockDriver.Worker {
       order[j] = texel;
     }
     evaluate(quantize(pixels[order[0]]), quantize(pixels[order[count - 1]]));
-    if (quality == BlockQuality.FAST || best == 0) {
+    if (quality == BlockQuality.FAST || unbeatable()) {
       return;
     }
     seedSolid(mean);
@@ -252,7 +260,7 @@ final class ColourSearch implements BlockDriver.Worker {
 
   private void refine() {
     for (int round = 0; round < 8; round++) {
-      final int start = best;
+      final long start = block;
       int d = four ? 3 : 2;
       int aa = 0;
       int bb = 0;
@@ -286,7 +294,7 @@ final class ColourSearch implements BlockDriver.Worker {
         right[c] = (v * aa - u * ab) / det;
       }
       evaluate(quantize(left), quantize(right));
-      if (start == best) {
+      if (start == block) {
         return;
       }
     }
@@ -319,9 +327,11 @@ final class ColourSearch implements BlockDriver.Worker {
       return;
     }
     int selectors = four && a == b ? 1 : four || black ? 4 : 3;
+    int spread = 0;
     for (int c = 0; c < 3; c++) {
       int u = SolidColour.expand(a >>> SHIFT[c] & MAX[c], MAX[c]);
       int v = SolidColour.expand(b >>> SHIFT[c] & MAX[c], MAX[c]);
+      spread = Math.max(spread, Math.abs(u - v));
       for (int k = 0; k < selectors; k++) {
         palette[k][c] = SolidColour.interpolant(u, v, four, k);
       }
@@ -346,19 +356,20 @@ final class ColourSearch implements BlockDriver.Worker {
         }
       }
       sum += error;
-      if (sum >= best) {
+      if (sum > best || (sum == best && spread >= bestSpread)) {
         return;
       }
       indices |= chosen << (2 * i);
     }
     best = sum;
+    bestSpread = spread;
     block = (long) indices << 32 | (long) b << 16 | a;
   }
 
   private void neighbours() {
-    int start;
+    long start;
     do {
-      start = best;
+      start = block;
       int a = (int) block & 65535;
       int b = (int) (block >>> 16) & 65535;
       int selectors = four || black ? 4 : 3;
@@ -385,11 +396,11 @@ final class ColourSearch implements BlockDriver.Worker {
       for (int r = 0; r < 9; r++) {
         for (int g = 0; g < 9; g++) {
           for (int blue = 0; blue < 9; blue++) {
-            if (lower[0][r] + lower[1][g] + lower[2][blue] >= best) {
+            if (lower[0][r] + lower[1][g] + lower[2][blue] > best) {
               continue;
             }
             int sum = 0;
-            for (int bits = opaqueMask; bits != 0 && sum < best; bits &= bits - 1) {
+            for (int bits = opaqueMask; bits != 0 && sum <= best; bits &= bits - 1) {
               int at = 4 * Integer.numberOfTrailingZeros(bits);
               int min = Integer.MAX_VALUE;
               for (int k = 0; k < selectors; k++) {
@@ -398,7 +409,7 @@ final class ColourSearch implements BlockDriver.Worker {
               }
               sum += min;
             }
-            if (sum < best) {
+            if (sum <= best) {
               int pr = parts[0][r];
               int pg = parts[1][g];
               int pb = parts[2][blue];
@@ -408,6 +419,6 @@ final class ColourSearch implements BlockDriver.Worker {
           }
         }
       }
-    } while (best != start && best != 0);
+    } while (block != start && !unbeatable());
   }
 }

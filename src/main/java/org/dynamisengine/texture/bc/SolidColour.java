@@ -28,14 +28,21 @@ final class SolidColour {
         for (int rel = 0; rel < 3; rel++) {
           for (int target = 0; target < 256; target++) {
             int best = Integer.MAX_VALUE;
+            int bestSpread = Integer.MAX_VALUE;
             for (int a = 0; a <= maximum; a++) {
               for (int b = 0; b <= maximum; b++) {
                 if (Integer.compare(a, b) + 1 != rel) {
                   continue;
                 }
-                int v = interpolant(expand(a, maximum), expand(b, maximum), mode == 1, k);
-                int d = v - target;
-                best = Math.min(best, (d * d << 12) | (a << 6) | b);
+                int u = expand(a, maximum);
+                int v = expand(b, maximum);
+                int delta = interpolant(u, v, mode == 1, k) - target;
+                int error = delta * delta;
+                int spread = Math.abs(u - v);
+                if (error < (best >>> 12) || (error == (best >>> 12) && spread < bestSpread)) {
+                  best = (error << 12) | (a << 6) | b;
+                  bestSpread = spread;
+                }
               }
             }
             values[mode][k][rel][target] = best;
@@ -46,9 +53,17 @@ final class SolidColour {
     return values;
   }
 
+  static int spread(int a, int b) {
+    int red = Math.abs(expand(a >>> 11, 31) - expand(b >>> 11, 31));
+    int green = Math.abs(expand(a >>> 5 & 63, 63) - expand(b >>> 5 & 63, 63));
+    int blue = Math.abs(expand(a & 31, 31) - expand(b & 31, 31));
+    return Math.max(red, Math.max(green, blue));
+  }
+
   static int fit(int[] rgb, boolean four, boolean blackAllowed, boolean explicitAlpha) {
     int mode = four ? 1 : 0;
     int best = Integer.MAX_VALUE;
+    int bestSpread = Integer.MAX_VALUE;
     int result = 0;
     int selectors = four || blackAllowed ? 4 : 3;
     for (int k = 0; k < selectors; k++) {
@@ -66,11 +81,15 @@ final class SolidColour {
             }
             int blue = FIVE[mode][k][b][rgb[2]];
             int error = (red >>> 12) + (green >>> 12) + (blue >>> 12);
-            if (error < best) {
-              best = error;
+            if (error <= best) {
               int a = ((red >>> 6 & 31) << 11) | ((green >>> 6 & 63) << 5) | (blue >>> 6 & 31);
               int z = ((red & 31) << 11) | ((green & 63) << 5) | (blue & 31);
-              result = (z << 16) | a;
+              int spread = spread(a, z);
+              if (error < best || spread < bestSpread) {
+                best = error;
+                bestSpread = spread;
+                result = (z << 16) | a;
+              }
             }
           }
         }

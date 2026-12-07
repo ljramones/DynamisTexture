@@ -34,22 +34,22 @@ import org.junit.jupiter.params.provider.CsvSource;
 class CookGoldenTest {
   private static final Path ROOT = Path.of("src/test/resources/fixtures");
   private static final List<String> NAMES = List.of("albedo", "cutout", "normal", "roughness", "odd", "leaf-bc1", "gradient-bc3");
-  private static final String[] V2_SHA = {
-      "702f244cbdb932561efb01c9f53b9505d870b412dea005ec547eb9360a757280",
-      "5726e0a6e55625b5199a625ee228f746ccb76cb78e0fa765aa46b69c0e808255",
-      "8cff533775f8185b266b2abb35854941ae83a4dd84b8a1a5d43998940fb553ed",
-      "b02d32bbde1c3b8aaf658a0ef39dd41129c83d51105b17d9a78dee880ad57fa9",
-      "3efcdeb67e8e78278d5237938515c04fabc524f5ff69341806e4b716bfc5820d",
-      "3eda3fe367cda0369725e33b69873f9ccbe76c079c6d59b0bf2bcc38d2e0a997",
-      "77aee8d447478a4e8065812162f0f2ef3d396fb0cfb87f9ef7f5912bca34866f"
+  private static final String[] V3_SHA = {
+      "64936a70b3ff2178dcdfb3cd362e594d873bde4847ed49ceb6b77a73608141ca",
+      "846c5957dab8ba5d05cadfd95d2e23c54fb2c64837cfeedcf57b432872a5b0c0",
+      "4ea333661097a8d53f21388bb02eee706d280ab2a3eaada67bc949d2536b24dc",
+      "5fa2d259d12ae0abc400f10c2576b84488368a6992e79dbf0bf70497b9e9bb31",
+      "a244ee0cfcd83257ded5bdabdc769d7d75770cdafeca68a19437eef36df3670f",
+      "6c4d704d5717678ad3e76efc656c5eec784b8c1f987487a0665a9b4c5fded361",
+      "878c613749c2fffb056e42a631d479e4da86fa4614f3924cf73f1bd4daf69445"
   };
-  private static final double[][] V2_PSNR = {
+  private static final double[][] V3_PSNR = {
       {53.568834, 53.352999, 53.110518, 54.943216, 53.481936, 55.912316, Double.POSITIVE_INFINITY},
       {44.751272, 42.935411, 42.055154, 37.811593, 32.498589, 31.912876, 43.639878, Double.POSITIVE_INFINITY},
       {55.684137, 61.899119, 63.762223, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
       {72.376894, 69.548678, 69.770180, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY},
       {30.282006, 24.994182, 45.305338, Double.POSITIVE_INFINITY},
-      {35.715835, 36.416810, 36.890243, 36.890288, 41.414962, 44.885693, 49.891716, Double.POSITIVE_INFINITY},
+      {35.715835, 36.416810, 36.833185, 36.890288, 41.414962, 44.885693, 49.891716, Double.POSITIVE_INFINITY},
       {25.435418, 19.699688, 30.319236, Double.POSITIVE_INFINITY}
   };
   // Mean, 99th percentile and maximum angular error in degrees, at each normal mip.
@@ -88,7 +88,7 @@ class CookGoldenTest {
     var settings = new CookSettings(usage, format, defaults.quality(), defaults.filter(),
         defaults.edgeMode(), defaults.alphaThreshold(), true, defaults.parallelism());
     TextureCooker.cookFile(input, output, settings);
-    assertEquals(2, TextureCooker.COOK_VERSION);
+    assertEquals(3, TextureCooker.COOK_VERSION);
     String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(output)));
     KtxValidator.validate(output);
     int golden = NAMES.indexOf(name);
@@ -110,7 +110,7 @@ class CookGoldenTest {
         default -> VkFormat.BC7_SRGB_BLOCK;
       };
       assertEquals(vk, texture.knownFormat().orElseThrow());
-      assertArrayEquals("DynamisTexture cook 2\0".getBytes(StandardCharsets.UTF_8),
+      assertArrayEquals("DynamisTexture cook 3\0".getBytes(StandardCharsets.UTF_8),
           texture.keyValues().get("KTXwriter"));
       var working = MipGenerator.generate(image, policy, arena);
       var reference = name.equals("leaf-bc1") ? Quantize.toCutoutRgba8(working, image.colorSpace(), 1 << 23)
@@ -156,10 +156,10 @@ class CookGoldenTest {
         scores[level] = squared == 0 ? Double.POSITIVE_INFINITY : 10 * StrictMath.log10(65025.0 * samples / squared);
       }
       System.out.println("GOLDEN " + name + " " + sha + " " + Arrays.toString(scores));
-      assertEquals(V2_SHA[golden], sha);
-      assertEquals(V2_PSNR[golden].length, scores.length);
+      assertEquals(V3_SHA[golden], sha);
+      assertEquals(V3_PSNR[golden].length, scores.length);
       for (int i = 0; i < scores.length; i++) {
-        assertTrue(scores[i] >= V2_PSNR[golden][i] - 0.01, name + " level " + i);
+        assertTrue(scores[i] >= V3_PSNR[golden][i] - 0.01, name + " level " + i);
       }
     }
   }

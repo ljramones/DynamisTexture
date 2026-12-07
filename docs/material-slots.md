@@ -1,6 +1,6 @@
 # Material slots
 
-Use `CookSettings.defaults(usage)` for AUTO storage, BALANCED search and full mip chains. All choices use cook version 2. The renderer can read the actual Vulkan format from KTX2. The material supplies the slot's semantics and opacity policy.
+Use `CookSettings.defaults(usage)` for AUTO storage, BALANCED search and full mip chains. All choices use cook version 3. Explicit BC1–BC3 break equal-error ties toward narrower RGB565 endpoints. The renderer can read the actual Vulkan format from KTX2. The material supplies the slot's semantics and opacity policy.
 
 | Usage | AUTO | Stored channels and renderer interpretation |
 |---|---|---|

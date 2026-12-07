@@ -18,7 +18,7 @@ For BEST, each aligned rectangle of endpoint pairs stores the minimum attainable
 
 The objective is RGB squared error in stored codes, with equal channel weights. BC1 PRESERVE removes transparent texels from the colour fit, requires binary source alpha, and reserves selector 3 in three-colour mode for transparent texels. All opaque texels retain alpha 255. Under NONE every source texel must be opaque, and the RGB variant can use entry 3 as opaque black. BC2 and BC3 always fit the four-colour palette. They store the larger RGB565 word first, or use selector zero throughout if both words are equal.
 
-For a solid colour, precomputed tables give the lowest component error and the two endpoint codes for each selector and endpoint relationship (less, equal, greater). Combine the three components subject to the unsigned RGB565 word order. Indexed palette fitting therefore finds the global solid-colour minimum without enumerating pairs of 16-bit words.
+For a solid colour, precomputed tables give the lowest component error and the two endpoint codes for each selector and endpoint relationship (less, equal, greater). Combine the three components subject to the unsigned RGB565 word order. Each component table breaks equal-error ties by the distance between the expanded endpoints, then by the original code order. Solid fitting and subsequent searches choose the equal-error pair with the smallest maximum RGB channel distance. The original traversal order breaks remaining ties. Indexed palette fitting retains the global solid-colour error minimum. [Hardware decoder measurements](benchmarks/bc-colour-2026-12-07.md)
 
 | Quality | Nonuniform colour search |
 |---|---|
