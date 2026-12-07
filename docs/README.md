@@ -26,5 +26,5 @@
 - [M2 milestone quality and timing curves](benchmarks/bc1-5-2026-12-06.md) and [per-image measurements](benchmarks/bc1-5-2026-12-06.csv)
 - [M2 scalar quality and normal-map evidence](benchmarks/bc45-g2-2026-12-06.md) and [BC1–BC3 gates and mode usage](benchmarks/bc123-2026-12-06.md)
 - [M1 native BC7 quality and speed comparison](benchmarks/bc7-2026-12-06.md)
-- [0.2.0 release notes and installation](releases/0.2.0.md), [0.1.0 release notes](releases/0.1.0.md) and [unreleased changes](releases/unreleased.md)
+- [0.2.1 release notes and installation](releases/0.2.1.md), [0.2.0 release notes](releases/0.2.0.md), [0.1.0 release notes](releases/0.1.0.md) and [unreleased changes](releases/unreleased.md)
 - [Historical RGB-only comparison and initial T-G1 stop](benchmarks/bc7-2026-12-05.md)

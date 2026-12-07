@@ -8,7 +8,7 @@ It is a Layer 2 library, alongside MeshForge, DynamisGltf and Animis.
 
 ## Status
 
-Version 0.2.0 decodes PNG (including Adam7 and 16-bit samples), resolves colour
+Version 0.2.1 decodes PNG (including Adam7 and 16-bit samples), resolves colour
 declarations, and builds linear Q24 mip levels from read-only image views. Use
 `ImageDecoders.decode(path, DecodeOptions.defaults())` to read pixels and colour metadata.
 Pass `DecodeOptions.defaults().colorSpace(ColorSpace.LINEAR)` for an explicit interpretation even if colour metadata is unreadable. Stream input uses bounded native memory.
@@ -39,7 +39,7 @@ TextureCooker.cookFile(Path.of("leaves.png"), Path.of("leaves.ktx2"),
 
 `TextureCooker` and `CookSettings` are in `org.dynamisengine.texture.cook`. The colour defaults use BALANCED BC7 and write a full mip chain. A source without an alpha channel may decode to alpha 254 or 255. A source with alpha keeps binary-alpha blocks exact. The native M4 Max comparison covers quality, alpha and encode time for all three quality levels. [M1 benchmark report](docs/benchmarks/bc7-2026-12-06.md)
 
-## Material slots in 0.2.0
+## Material slots in 0.2.1
 
 | Usage | AUTO storage |
 |---|---|
@@ -86,12 +86,12 @@ Choose the `format` and `quality` components in an explicit `CookSettings` for B
 
 | | |
 |---|---|
-| Maven | `org.dynamisengine:dynamis-texture:0.2.0` |
+| Maven | `org.dynamisengine:dynamis-texture:0.2.1` |
 | Java module | `org.dynamisengine.texture` |
 | Requires | JDK 25, Maven 3.9+ |
 
 Install the parent and texture Maven bundles with their included installers. To build a bundle of the current checkout locally, run `mvn -B clean verify` followed by `java tools/release/PackageRelease.java`.
-The ZIP and `SHA256SUMS` are written to `target/release/`. [0.2.0 release notes and installation](docs/releases/0.2.0.md)
+The ZIP and `SHA256SUMS` are written to `target/release/`. [0.2.1 release notes and installation](docs/releases/0.2.1.md)
 
 ## License
 
