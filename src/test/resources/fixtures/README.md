@@ -24,7 +24,7 @@ Generate the inputs with `java tools/texture-compare/FixtureInputs.java DIR DIFF
 
 The seven version-2 BALANCED cases use the five original inputs under AUTO, the same CC0 leaf as a BC1 cut-out, and the generated gradient as smooth-alpha BC3. BC5 and BC4 score exact scalar palettes; the normal also checks mean, p99 and maximum reconstructed angular error at each mip. The BC1 colour score includes only opaque source texels. [Material slots](../../../../docs/material-slots.md)
 
-The 0.2.0 module-path consumer smoke test cooks `mip/plant-leaves.png` as BC7 sRGB and `bc7/normal.png` as BC5 UNORM. It decodes both base levels and validates each KTX2 with KTX-Software 4.4.2.
+The release module-path consumer smoke test cooks `mip/plant-leaves.png` as BC7 sRGB and `bc7/normal.png` as BC5 UNORM. It decodes both base levels and validates each KTX2 with KTX-Software 4.4.2.
 
 The five version-1 cook goldens use BALANCED. The cooker chooses the BC7 alpha policy from the decoded source format. `CookGoldenTest` records the file digests and per-level PSNR floors. It scores RGB for sources without alpha and RGBA for sources with alpha. `Bc7EncoderTest` separately records the FAST, BALANCED and BEST regression crops. [Encoder policy and regression method](../../../../docs/bc7-encoder.md)
 
