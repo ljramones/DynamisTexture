@@ -53,19 +53,7 @@ The CLI reports `version 4.6.0`. Its no-argument help lists `-fd BC1|BC2|BC3|BC4
 
 ## Reproduce
 
-From the repository root, set `WORK` to a fresh absolute directory and `BC7ENC` to the pinned native executable. Unpack the verified AMD tarball in `WORK`. For the Docker fallback, use the following commands. Ubuntu's `libopenexr25` and its IlmBase dependency supply the two shared libraries missing from the base image. The image digest below was used for the measurements.
-
-```sh
-docker run --platform linux/amd64 --name texture-m2-reference -d \
-  -v "$WORK:/work" -w /work \
-  -e LD_LIBRARY_PATH=/work/compressonatorcli_linux_x86_64_4.6.0/pkglibs \
-  ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb sleep infinity
-docker exec texture-m2-reference apt-get update
-docker exec texture-m2-reference apt-get install -y --no-install-recommends libopenexr25
-java tools/texture-compare/ReferenceFixtures.java "$WORK" "$BC7ENC" \
-  docker exec texture-m2-reference /work/compressonatorcli_linux_x86_64_4.6.0/compressonatorcli-bin
-docker rm -f texture-m2-reference
-```
+Use the pinned Linux executable and its libraries with an existing reference container, or start a new foreground `docker run --rm` for a single operation. The base image used here was `ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb`, with `libopenexr25` and IlmBase installed. Prefix each heavy reference invocation with the shared lock wrapper. For historical BC1–BC5 fixtures, the command passed to `ReferenceFixtures` can include the wrapper before `docker exec`.
 
 The Java launcher prints the exact commands, copies the three committed input crops and generates a 256-block solid-colour grid. Its `amd/` and `rgbcx/` outputs correspond to `src/test/resources/fixtures/bc/`. With a supported native AMD binary, give its absolute path as the third argument. Normal CI reads the committed reference outputs. [Fixture hashes and licences](../../src/test/resources/fixtures/README.md)
 
@@ -113,9 +101,9 @@ Save the six unmodified 2K Radiance downloads under their manifest filenames. Ru
 Compile the Java tools into a temporary directory alongside the built library. The diagnostic palette and the library share a package and must use the same application class loader. Run from the repository root.
 
 ```sh
-javac -cp target/classes -sourcepath tools/texture-compare -d "$CLASSES" tools/texture-compare/{HdrRuns,HdrDecoderGate}.java
+javac -cp target/classes -sourcepath tools/texture-compare -d "$CLASSES" tools/texture-compare/{HdrRuns,HdrDecoderGate,HdrReferences}.java
 java -cp target/classes tools/texture-compare/HdrInputs.java "$CORPUS" "$WORK/inputs"
-java tools/texture-compare/HdrReferences.java "$WORK" "$CONTAINER" 1,0,0.25,0.5,0.75
+java -cp "target/classes:$CLASSES" HdrReferences "$WORK" "$CONTAINER" 1,0,0.25,0.5,0.75
 java -cp "target/classes:$CLASSES" HdrRuns "$WORK" quality BEST all
 java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" java '.*-BEST\.dds'
 java -cp "target/classes:$CLASSES" HdrDecoderGate "$WORK" "$CONTAINER" amd '.*-q1\.dds'
@@ -123,3 +111,9 @@ java -cp "target/classes:$CLASSES" Bc6Conformance random "$WORK"
 ```
 
 For each `random-{uf,sf}.dds`, decode with the same CLI's `-fd ARGB_16F` and run `Bc6Conformance input.dds decoded.dds`. The comparison checks every component against the Direct3D decoder and a replay of AMD's two documented differences. An unexplained sample fails the command. Both encoders' G7 metrics use the Direct3D reconstruction against identical saturated half-float sources. Signed input subtracts the median across the image's linear RGB samples before binary16 conversion.
+
+### Shared host and cache
+
+Start the HDR controllers outside the lock. Each cache miss takes the DynamisGPU wrapper for one foreground codec invocation. The controller releases the lock before queuing another image, sign, quality or decode. An encode key includes the SHA-256 of the complete source DDS, the binary digest, the DXGI sign and the exact binary32 quality. A decode key includes the compressed DDS digest and the output format. Entries under `~/.cache/dynamis-texture/reference/` contain the output and its SHA-256. The controller verifies the hash and extent on reuse. A digest conflict fails the step so the original evidence remains available.
+
+For a timed corpus sweep, run `HdrRuns "$WORK" time BEST 1` for one worker or replace `1` with `all`. The controller records `uptime` outside each acquisition and rechecks after acquiring. When the one-minute load exceeds four, or a sampled outside process group uses more than 1.25 cores, it waits outside the lock and retries. After 30 minutes waiting it records `lsof /tmp/dynamis-gpu-benchmark.lock` in `lock-waits.log` for the owner. [Rule 17](../../docs/dynamistexture-m3-work-order.md#rules)

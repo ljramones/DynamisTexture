@@ -3,7 +3,6 @@ import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Locale;
@@ -21,33 +20,26 @@ final class TimingLoad {
     if (seconds <= 0) {
       throw new IllegalArgumentException("dynamis.texture.idleTimeoutSeconds must be positive");
     }
-    long deadline = System.nanoTime() + Duration.ofSeconds(seconds).toNanos();
     Path log = directory.resolve("timing-load.csv");
     if (!Files.exists(log)) {
       Files.writeString(log, "utc,step,load_average_1m,busy_cores,decision,max_outside_group_cores\n");
     }
-    while (deadline - System.nanoTime() > 0) {
-      var sample = new FutureTask<>(TimingLoad::sample);
-      Thread.startVirtualThread(sample);
-      try {
-        Reading reading = sample.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-        boolean ready = reading.peak() <= 1.25;
-        Files.writeString(log, String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%s,%.3f%n",
-            Instant.now(), step, reading.average(), reading.busy(), ready ? "run" : "wait",
-            reading.peak()), StandardOpenOption.APPEND);
-        if (ready) {
-          return;
-        }
-      } catch (TimeoutException expired) {
-        break;
-      } finally {
-        sample.cancel(true);
-      }
-      TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.SECONDS.toNanos(12), deadline - System.nanoTime()));
+    var sample = new FutureTask<>(TimingLoad::sample);
+    Thread.startVirtualThread(sample);
+    try {
+      Reading reading = sample.get(seconds, TimeUnit.SECONDS);
+      boolean ready = reading.average() <= 4 && reading.peak() <= 1.25;
+      Files.writeString(log, String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%s,%.3f%n",
+          Instant.now(), step, reading.average(), reading.busy(), ready ? "run" : "release",
+          reading.peak()), StandardOpenOption.APPEND);
+      if (ready) return;
+    } catch (TimeoutException expired) {
+      Files.writeString(log, Instant.now() + "," + step + ",,,timeout,\n", StandardOpenOption.APPEND);
+    } finally {
+      sample.cancel(true);
     }
-    Files.writeString(log, Instant.now() + "," + step + ",,,timeout,\n", StandardOpenOption.APPEND);
-    throw new TimeoutException("Host did not qualify as idle within " + seconds
-        + " s for " + step + ". Retry this timing under the benchmark lock.");
+    throw new TimeoutException("Host did not qualify as idle for " + step
+        + ". Release the benchmark lock and retry later.");
   }
 
   private record Reading(double average, double busy, double peak) {}

@@ -34,6 +34,7 @@ public class Bc6Conformance {
       }
       return;
     }
+    if (args.length == 3) SharedMachine.acquired(Path.of(args[2]));
     var dds = ReferenceDds.read(Path.of(args[0]));
     var actual = BlockDecoder.decode(dds.format(), dds.blocks(), dds.width(), dds.height());
     byte[] reference = Files.readAllBytes(Path.of(args[1]));
