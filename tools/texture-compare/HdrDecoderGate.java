@@ -5,7 +5,6 @@ import java.nio.file.Path;
 public class HdrDecoderGate {
   public static void main(String[] args) throws Exception {
     Path root = Path.of(args[0]);
-    HdrReferenceStep.verifyBinary(args[1]);
     try (var files = Files.list(root.resolve(args[2]))) {
       for (Path file : files.sorted().filter(f -> f.getFileName().toString().matches(args[3])).toList()) {
         String name = file.getFileName().toString().replace(".dds", "");

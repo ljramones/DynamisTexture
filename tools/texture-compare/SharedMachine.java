@@ -52,8 +52,9 @@ final class SharedMachine {
             if (!Files.exists(marker) && !Instant.now().isBefore(nextReport)) nextReport = reportOwners(work);
           }
         } catch (InterruptedException interrupted) {
-          child.destroy();
-          child.waitFor();
+          // Keep the owning foreground step alive until the codec finishes and releases the lock.
+          child.onExit().join();
+          Thread.currentThread().interrupt();
           throw interrupted;
         }
         if (child.exitValue() == 0) return;

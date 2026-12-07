@@ -6,10 +6,15 @@ import java.util.List;
 
 /** One cache lookup and, on a miss, one locked foreground invocation of the pinned codec. */
 public class HdrReferenceStep {
+  private static final java.util.Set<String> verifiedContainers = new java.util.HashSet<>();
   static void obtain(Path work, String container, Path input, Path output, String operation)
       throws Exception {
     var cache = new ReferenceCache(input, operation);
     if (cache.restore(output)) return;
+    if (!verifiedContainers.contains(container)) {
+      verifyBinary(container);
+      verifiedContainers.add(container);
+    }
     SharedMachine.foreground(work, false, SharedMachine.javaCommand("HdrReferenceStep",
         work.toString(), container, input.toString(), output.toString(), operation));
   }
@@ -50,7 +55,7 @@ public class HdrReferenceStep {
     if (child.waitFor() != 0) throw new IOException("reference failed; see " + log);
   }
 
-  static void verifyBinary(String container) throws Exception {
+  private static void verifyBinary(String container) throws Exception {
     var child = new ProcessBuilder("docker", "exec", container, "sha256sum", "/opt/amd/compressonatorcli-bin")
         .redirectErrorStream(true).start();
     String output = new String(child.getInputStream().readAllBytes());

@@ -90,6 +90,7 @@ final class ReferenceCache {
 
   // Adoption is explicit. A named file in a previous work directory alone is never a cache hit.
   void publish(Path output) throws Exception {
+    if (!hash(input).equals(inputHash)) throw new IOException("input changed during reference operation: " + input);
     validate(output);
     String digest = hash(output);
     if (Files.exists(entry)) {

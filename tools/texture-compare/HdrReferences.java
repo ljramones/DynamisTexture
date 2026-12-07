@@ -7,7 +7,6 @@ public class HdrReferences {
     Path root = Path.of(args[0]);
     String container = args[1];
     Path out = Files.createDirectories(root.resolve("amd"));
-    HdrReferenceStep.verifyBinary(container);
     for (String quality : args[2].split(",")) {
       try (var files = Files.list(root.resolve("inputs"))) {
         for (Path input : files.sorted().toList()) {
