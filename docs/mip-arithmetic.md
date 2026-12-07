@@ -13,7 +13,7 @@ Map a linear n-bit code to floor((code × Q + floor(max/2)) / max), max = 2ⁿ �
 For sRGB colour the CPU uploads a table of round(Q × EOTF(code/max)) at each integer
 source depth. Expand luminance to RGB, RG to (R,G,0), and missing alpha to Q. Alpha
 and normal maps bypass the EOTF. Clamp binary32 to [0,1], mapping NaN to zero, and
-round its significand to Q24 by a biased integer shift. Q24 inputs retain their codes.
+round its significand to Q24 by a biased integer shift. Q24 inputs are clamped to [0, Q]; codes in range are kept.
 For sRGB-labelled binary32 or Q24, interpolate the sRGB16 table at the Q24 position
 using a rounded fixed-point fraction. SNORM source expansion is outside the mip API.
 
