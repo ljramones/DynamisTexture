@@ -3,6 +3,7 @@
 - [Project overview](../README.md) and [contributor guide](../AGENTS.md)
 - [Planning and review conventions](../CLAUDE.md)
 - [Charter](charter.md) and [milestone roadmap](dynamistexture-roadmap.md)
+- [M3 HDR work order and acceptance checks](dynamistexture-m3-work-order.md)
 - [M2 work order, decisions and phase status](dynamistexture-m2-work-order.md)
 - [M2 chunk 1 review of the block API, decoders and references](dynamistexture-m2-chunk1-review.md)
 - [M2 chunk 2 review of the BC1–BC5 encoders and quality gates](dynamistexture-m2-chunk2-review.md)

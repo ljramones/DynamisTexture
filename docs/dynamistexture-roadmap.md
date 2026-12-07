@@ -677,7 +677,7 @@ Q1, on a reference decoder for EXR, is settled by O3: OpenEXR's own tools verify
 |---|---|---|---|
 | M1. PNG to BC7 KTX2 | [M1](dynamistexture-m1-work-order.md) | 0.1.0 | **Done.** [0.1.0](https://github.com/ljramones/DynamisTexture/releases/tag/v0.1.0) released 2026-12-06 from `fe268b8`; closeout merged at `202feef` ([chunk 4 review](dynamistexture-m1-chunk4-review.md)). |
 | M2. Every LDR slot | [M2](dynamistexture-m2-work-order.md) | 0.2.0 | Work order issued 2026-12-06 |
-| M3. HDR | | 0.3.0 | Not started |
+| M3. HDR | [M3](dynamistexture-m3-work-order.md) | 0.3.0 | Work order issued 2026-12-07 |
 | M9. Perceptual quality | | 0.4.0 | Not started |
 | M4. Speed | | 0.5.0 | Not started |
 | M10. RDO and supercompression | | 0.6.0 | Not started |
